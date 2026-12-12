@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>开窑 · 婺州窑瓷器博物馆</title>
+  <link rel="stylesheet" href="./hall.css?v=reading-caption">
+</head>
+<body>
+  <main id="stage" aria-label="可走动的三维展厅">
+    <header>
+      <div><span class="eyebrow">开窑</span><h1>婺州窑瓷器博物馆</h1></div>
+      <div class="actions"><button id="open-masters" disabled>看大师作品</button><button id="collectionButton" disabled>作品布展</button><button id="enter" disabled>沉浸参观</button><button id="exit">回工坊</button></div>
+    </header>
+    <nav id="stops" aria-label="展厅导览" hidden></nav>
+    <div id="reticle" aria-hidden="true" hidden></div>
+    <button id="focus" hidden></button>
+    <aside id="detail" aria-label="展品近看" hidden>
+      <div><span class="eyebrow">展品近看</span><h2 id="objectTitle"></h2></div>
+      <button id="closeDetail">返回展厅</button>
+      <p>拖动旋转 · 滚轮缩放</p>
+      <p id="objectNote" hidden></p>
+      <a id="objectSource" target="_blank" rel="noopener noreferrer" hidden>查看作品资料</a>
+    </aside>
+    <div id="status" role="status">
+      <span class="eyebrow">开窑 · 本机试玩</span>
+      <strong id="loading">正在打开博物馆</strong>
+      <progress id="progress"></progress>
+    </div>
+    <footer><span id="counts"></span><span id="controls">WASD 移动 · 拖动查看 · E 互动</span></footer>
+    <dialog id="chapter" aria-labelledby="chapter-title">
+      <form method="dialog"><button>关上展签</button></form>
+      <div class="chapter-tabs" role="group" aria-label="展墙章节"></div>
+      <h2 id="chapter-title"></h2><div class="chapter-body"></div><div class="chapter-sources"></div>
+    </dialog>
+    <dialog id="collection" aria-labelledby="collection-title">
+      <form method="dialog"><button>返回展厅</button></form>
+      <h2 id="collection-title">我的作品展柜</h2>
+      <div id="caseList"></div>
+    </dialog>
+  </main>
+  <script type="module" src="./hall.js?v=reading-sprint"></script>
+</body>
+</html>

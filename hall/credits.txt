@@ -1,0 +1,20 @@
+# 庭院模型来源与授权
+
+Mint 的四个模型采用 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)，可修改、商用，无需署名。
+
+- [四合院 chinese-courtyard-house.glb](https://mint.gg/free-3d-models/chinese-courtyard-house)
+- [六角亭 chinese-garden-pavilion.glb](https://mint.gg/free-3d-models/chinese-garden-pavilion)
+- [古建厅堂 ancient-chinese-house.glb](https://mint.gg/free-3d-models/ancient-chinese-house)
+- [木拱桥 wooden-garden-bridge.glb](https://mint.gg/free-3d-models/wooden-garden-bridge)
+
+以下三件为作者发布的原版。项目使用时可将对应英文条目加入制作人员名单。修改模型后请注明改动。
+
+- Courtyard House (vinish-courtyard-house.glb) by vinish.dev
+- Moon Gate Garden Wall (moon-gate-garden-wall.glb) by vinish.dev
+- Water Town House (water-town-house.glb) by vinish.dev
+
+[vinish.dev 原作合集](https://vinish.dev/free-3d-models/chinese-buildings) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+Rice Terrace Field Diorama · Mint · CC0 https://mint.gg/free-3d-models/rice-terrace-field-diorama
+庭院与梯田模型经过场景适配、材质和布局调整。
+Three.js MIT · vendor/LICENSE-three.txt
