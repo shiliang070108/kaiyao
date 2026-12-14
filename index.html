@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-CN">
 <meta charset="utf-8">
+<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="走进第一人称婺州窑工坊，从一团红泥拉坯，到开窑看见自己的茶盏。">
 <title>开窑 · 婺州窑制盏工坊</title>
@@ -72,7 +73,22 @@
 #app[data-view="game"][data-room="workshop"]{background:linear-gradient(#7baab8,#dde3c9 53%,#a1a078)}
 #app[data-room="auction"] #steps,#app[data-room="auction"] .guide{display:none}
 </style>
-<body>
+<style>
+body.panorama #rest-hint,body.panorama #app[data-view=game] :is(header,#game,.vignette){visibility:hidden;pointer-events:none}
+#app[data-view=game] .vignette{opacity:.48}
+@media(max-width:900px){#clarity{display:none}}
+</style><style>
+#game.guided-tour #steps{display:none}
+#app #game.guided-tour .controls{background:linear-gradient(115deg,#17271ff2,#24241eee);border:1px solid #ad9766a6;box-shadow:0 5px 25px #191a1452;width:min(858px,calc(100% - 32px));padding:12px 17px;gap:12px}
+#app #game.guided-tour #stage{font-family:KaiTi,STKaiti,serif;color:#f6dfae;font-size:21px;letter-spacing:.08em}
+#app #game.guided-tour #hint{color:#d5ceba;font-size:13px;line-height:1.6}
+#app #game.guided-tour #extras{display:flex;flex-wrap:wrap;align-items:center;gap:6px;position:relative}
+#app #game.guided-tour #extras .quiet{background:#ffffff08;border-color:#dcc69954}
+#tour-menu:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(104px,1fr));gap:7px;position:absolute;bottom:calc(100% + 22px);right:0;padding:13px;background:#182820fa;border:1px solid #a89263;border-radius:5px;box-shadow:0 8px 24px #130b0666}
+#tour-menu button:last-child{grid-column:span 2}
+@media(min-width:1000px){#app #game.guided-tour #extras{flex-shrink:0}#app #game.guided-tour #movement{bottom:124px}}
+@media(max-width:999px){#app #game.guided-tour .controls{display:flex;flex-wrap:wrap;width:min(540px,94vw)}#app #game.guided-tour #extras{width:100%;justify-content:flex-start}#app #game.guided-tour #extras button{padding:5px 8px;min-height:36px;font-size:13px}}
+</style><body>
 <style>
 #arrival{position:fixed;top:auto;bottom:6vh;margin:0 auto;width:fit-content;border:1px solid #c6a977;background:#211c16eb;padding:8px 18px;box-shadow:0 8px 40px #23170f42}
 #arrival::backdrop{background:transparent;backdrop-filter:none}
@@ -82,13 +98,13 @@
   <div id="scene-sun" hidden aria-hidden="true"></div>
   <canvas id="scene" aria-label="婺州窑三维工坊"></canvas>
   <div class="vignette"></div>
-  <header><a class="brand" href="./"><span class="seal">婺</span><span>开窑 <small>婺州窑</small></span></a><div class="header-actions"><button class="quiet" id="save-menu" hidden>存档</button><button class="quiet" id="leave-wheel" hidden>离开工位</button><button class="primary" id="workshop-book" hidden>工坊商店</button><button class="quiet" id="journal" hidden>非遗手记</button><button class="quiet" id="history">工艺与历史</button></div></header>
+  <header><a class="brand" href="./"><span class="seal">婺</span><span>开窑 <small>婺州窑</small></span></a><div class="header-actions"><button class="quiet" id="clarity" title="Q 切换画质，H 隐藏界面">清晰</button><button class="quiet" id="save-menu" hidden>存档</button><button class="quiet" id="leave-wheel" hidden>离开工位</button><button class="primary" id="workshop-book" hidden>工坊商店</button><button class="quiet" id="journal" hidden>非遗手记</button><button class="quiet" id="history">工艺与历史</button></div></header>
   <section id="intro" class="intro">
     <div class="eyebrow">金华 · 婺州窑</div>
     <h1>开窑</h1>
     <p class="lead">从一团红泥，<br>做一只属于你的茶盏。</p>
     <p class="caption">三国（吴）婺州窑青釉堆塑人物罐 · 上海博物馆<br>依据正、背面实拍重建的可旋转模型</p>
-    <div class="intro-actions"><button id="start" class="primary">选择本地存档</button><button id="photos" class="quiet">看实物对照</button></div>
+    <div class="intro-actions"><button id="tour" class="primary">晨光游窑</button><button id="start" class="primary">选择本地存档</button><button id="photos" class="quiet">看实物对照</button></div>
   </section>
   <section id="game" hidden>
     <nav id="steps" aria-label="制作进度"></nav>
@@ -305,7 +321,7 @@ const shopCatalog={
   ]}
 };
 const catalogItem=(type,key)=>shopCatalog[type].items.find(item=>item.id===key)??shopCatalog[type].items[0];
-const saveKey='kaiyao-workshop-v1';
+const saveKey='kaiyao-shanshui-v2';
 const saveSlots=[1,2,3];
 let activeSlot=null;
 const emptyWorkshop=()=>({day:1,challenge:false,notes:{},intent:"",coins:0,unlocked:[],pieces:[],firings:0,completed:0,order:null,museum:{},archive:[],dispositions:{},draft:null,ready:null,revision:0});
@@ -313,7 +329,7 @@ const slotKey=slot=>`kaiyao-save-v2:${slot}`;
 function loadWorkshop(slot=activeSlot) {
   const initial=emptyWorkshop();
   try {
-    const raw=localStorage.getItem(slotKey(slot))??(slot===1?localStorage.getItem(saveKey):null);
+    const raw=localStorage.getItem(slotKey(slot))??(slot===1?(localStorage.getItem(saveKey)??localStorage.getItem('kaiyao-workshop-v1')):null);
     const existing=JSON.parse(raw);
     if(!existing||!Number.isSafeInteger(existing.coins)||!Array.isArray(existing.pieces)||!Array.isArray(existing.unlocked)) return null;
     const {exhibit,...stored}=existing;
@@ -603,7 +619,7 @@ function createDepthRenderer() {
   const atlasGradients=gl.getExtension('OES_standard_derivatives')&&gl.getExtension('EXT_shader_texture_lod');
   const uvPrecision=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT)?.precision?'highp':'mediump';
   const atlasSample=atlasGradients?'texture2DGradEXT':'texture2D';
-  const atlasArguments=atlasGradients?',atlasDx,atlasDy':'';
+  const atlasArguments=atlasGradients?',atlasDx*.76,atlasDy*.76':'';
   const program=gl.createProgram();
   const sources=[
     [gl.VERTEX_SHADER,`attribute vec3 aPosition;
@@ -618,25 +634,42 @@ function createDepthRenderer() {
       uniform vec3 uAhead;
       uniform vec3 uStretch;
       uniform vec3 uOffset;
-      uniform vec2 uMillTurn;
+      uniform vec2 uMillTurn; uniform highp float uClock;
       varying vec4 vColor;
       varying ${uvPrecision} vec3 vMaterial;
       varying ${uvPrecision} vec3 vWorld;
       void main(){
         vec3 p=aPosition;
         vMaterial=aMaterial;
+        if(aMaterial.z==96.0&&uBaked){gl_Position=vec4(2.,2.,2.,1.);vWorld=vec3(0.);vColor=vec4(0.);return;}
+        if(aMaterial.z< -90.0){
+          gl_Position=vec4(p.xy,.999999,1.);
+          vWorld=uAhead+uRight*p.x/uScale.x+uUp*p.y/uScale.y;
+          vColor=vec4(1.);return;
+        }
         if(uSource){
           if(uMillTurn.y!=0.0) p.yz=mat2(uMillTurn.x,uMillTurn.y,-uMillTurn.y,uMillTurn.x)*p.yz;
           vec3 world=p*uStretch+uOffset;
+          if(!uBaked&&(aMaterial.z==208.||aMaterial.z==209.)){
+            float gust=.64*sin(world.z*1.45-world.x*.87+uClock*1.74)+.36*sin(world.x*4.7+world.z*3.64+uClock*2.24);
+            world.xz+=aMaterial.y*vec2(.032,.015)*(gust+.3);
+          }
+          if(uBaked&&aMaterial.z==107.){
+            world.x+=aMaterial.y*(.012*sin(aMaterial.x*27.+aMaterial.y*5.)+.009*sin(aMaterial.y*14.+aMaterial.x*38.));
+          }
           if(uGround){
             float border=max(abs(world.x)-14.6,max(world.z+9.8,-world.z-51.6));
             world.y=mix(-.52,world.y,smoothstep(.0,6.2,border));
+            float bankFade=smoothstep(18.,25.,world.x)*(1.-smoothstep(25.,39.,world.x))*(1.-smoothstep(4.,10.,abs(world.z-8.5)));
+            world.y-=bankFade*max(0.,world.y-.22)*.86;
+            world.y-=smoothstep(38.,66.,length(world.xz))*max(0.,world.y-2.)*.76;
             float field=smoothstep(10.9,12.2,-world.x)*(1.-smoothstep(35.,47.,-world.x))*(1.-smoothstep(12.,24.,abs(world.z)));
             world.y=mix(world.y,-.25,field);
             float upper=smoothstep(14.65,19.5,world.x)*(1.-smoothstep(-2.,5.,world.z));
             world.y=mix(world.y,-1.08,upper);
             float channel=smoothstep(12.35,14.5,world.x)*(1.-smoothstep(17.,19.,world.x))*(1.-smoothstep(-1.,3.,world.z));
-            world.y=mix(world.y,min(world.y,-1.24),channel);
+            float millBed=(1.-smoothstep(1.4,3.4,abs(world.x-16.35)))*smoothstep(3.,7.,world.z)*(1.-smoothstep(17.,22.,world.z));
+            world.y=mix(world.y,min(world.y,-1.42),max(channel,millBed));
           }
           vec3 delta=world-uCamera;
           p=vec3(dot(delta,uRight),dot(delta,uUp),dot(delta,uAhead));
@@ -647,11 +680,11 @@ function createDepthRenderer() {
         vColor=aColor;
       }`],
     [gl.FRAGMENT_SHADER,`${atlasGradients?'#extension GL_OES_standard_derivatives : enable\n#extension GL_EXT_shader_texture_lod : enable\n':''}
-      precision mediump float;
+      precision ${uvPrecision} float;
       varying vec4 vColor;
       varying ${uvPrecision} vec3 vMaterial;
       varying ${uvPrecision} vec3 vWorld;
-      uniform sampler2D uStone;
+      uniform sampler2D uRelief; uniform sampler2D uPeaks; uniform sampler2D uBakedSun; uniform sampler2D uStone;
       uniform sampler2D uWood;
       uniform sampler2D uShade;
       uniform sampler2D uTerraces; uniform sampler2D uLodge; uniform sampler2D uSourceAtlas;
@@ -667,7 +700,7 @@ function createDepthRenderer() {
       uniform bool uSaleroom;
       uniform bool uSource; uniform bool uHills; uniform bool uGround;
       uniform ${uvPrecision} vec3 uCamera;
-      uniform float uClock;
+      uniform highp float uClock;
       vec2 atlasTile(float material,vec2 uv){
         float index=material-1.0;
         return (vec2(mod(index,8.0),floor(index/8.0))+(uv*252.0+2.0)/256.0)/8.0;
@@ -683,8 +716,87 @@ function createDepthRenderer() {
         vec3 tint=vColor.rgb;
         float surface=floor(vMaterial.z+.5);
         float opacity=vColor.a;
+        if(surface< -90.){
+          vec3 r=normalize(vWorld);
+          float u=fract(.5+atan(r.x,r.z)/6.2831853);
+          float y=clamp(.517-asin(clamp(r.y,-1.,1.))*.785,.003,.54);
+          vec3 bg=texture2D(uPeaks,vec2(u,y)).rgb;
+          float sun=max(0.,dot(r,normalize(vec3(.87,.46,.19))));
+          bg=mix(bg,vec3(.32,.595,.73),smoothstep(.55,.85,r.y));bg+=vec3(.21,.155,.09)*pow(sun,26.)+vec3(.78,.71,.52)*smoothstep(.99971,.99983,sun);
+          gl_FragColor=vec4(bg,1.);return;
+        }
         if(uHills&&!uGround&&vWorld.z< -9.84&&vWorld.z> -51.7&&abs(vWorld.x)<14.45) discard;
-        if(surface==109.0){vec3 raw=texture2D(uTerraces,vMaterial.xy).rgb;vec2 p=vWorld.xz;vec3 detail=texture2D(uTurf,p*.43).rgb;float green=smoothstep(-.03,.12,raw.g-raw.r);float grain=sin(29.*p.x+sin(p.y*2.)+p.y*4.);tint=mix(raw*vec3(.64,.7,.7),mix(vec3(.26,.42,.16),vec3(.79,.75,.32),.44+.30*sin(vWorld.y*9.)+.21*sin(.33*p.y)),green)*(.55+detail*1.09+.075*grain*green);}else if(surface==108.0){
+        if(uSaleroom&&surface>=221.){
+          vec2 uv=vMaterial.xy;
+          if(surface==221.){
+            vec3 grain=texture2D(uWood,uv*vec2(1.04,.56)).rgb;
+            tint*=.53+.69*grain;
+          }else if(surface==222.){
+            float spec=sin(16.*vWorld.x+2.5*vWorld.z+vWorld.y*3.-uCamera.x);
+            tint*=.82+.21*spec+.08*texture2D(uRelief,uv).r;
+          }else if(surface==223.){
+            float weave=texture2D(uRelief,uv*2.91).g;
+            tint*=.86+.31*weave;
+          }else if(surface==224.)tint=vec3(1.,.852,.595);
+          else tint*=.85+.26*texture2D(uStone,uv).r;
+        }else if(uSource&&surface>=210.&&surface<=215.){
+          vec2 p=vWorld.xz;
+          if(surface==210.){
+            vec3 fine=texture2D(uRelief,p*.135+vec2(.009,-.007)*uClock).rgb;
+            vec3 n=normalize(vec3((fine.r-.5)*.137,1.,(fine.g-.5)*.09));
+            vec3 eye=normalize(uCamera-vWorld),r=reflect(-eye,n);
+            vec3 sky=texture2D(uPeaks,vec2(fract(.5+atan(r.x,r.z)/6.2831853),clamp(.524-r.y*.81,.004,.53))).rgb;
+            float f=pow(1.-clamp(dot(n,eye),0.,1.),3.);
+            float edge=texture2D(uTurf,p*.088).g;
+            tint=mix(vec3(.214,.266,.159)*(.55+.71*edge),sky,.33+.52*f);
+            tint+=vec3(.21,.16,.09)*pow(max(0.,dot(r,normalize(vec3(-.9,.18,-.25)))),64.);
+          }else if(surface==211.||surface==214.){
+            vec3 grit=texture2D(uRelief,p*.91+vWorld.y*.6).rgb;
+            float wetness=texture2D(uRelief,p*.192).b;
+            tint*=.61+grit.b*.52+.21*(grit.r-grit.g)+.21*wetness;
+            if(surface==211.)tint=mix(tint,tint*vec3(.65,.98,.75),smoothstep(.34,.81,wetness));
+          }else{
+            tint*=.86+.22*vMaterial.y;
+            tint+=vec3(.036,.023,.009)*vMaterial.y*vMaterial.y;
+          }
+        }else if(uSource&&(surface==201.||surface==140.||surface==141.)){
+          vec3 p=vWorld;
+          vec2 uv=vec2(p.x+.38*p.z,p.y-.61*p.z);
+          vec3 micro=texture2D(uRelief,uv*.73).rgb;
+          vec3 strata=texture2D(uRelief,uv*vec2(.27,.6)+micro.b*.019).rgb;
+          vec3 crag=texture2D(uRelief,uv*2.31).rgb;
+          float fleck=dot(micro.rg-.5,vec2(.28,-.48))+dot(crag.rg-.5,vec2(.12,-.23));
+          float carved=0.;
+          float stain=strata.b*.75+micro.b*.25;
+          vec3 stone=mix(vec3(.255,.259,.253),vec3(.59,.56,.49),stain);
+          if(surface<150.){
+            vec2 at=(vec2(surface-134.,3.)+.004+.992*vec2(fract(vMaterial.x),1.-fract(vMaterial.y)))/8.;
+            vec3 rock=${atlasSample}(uLodge,at${atlasArguments}).rgb;
+            carved=smoothstep(.14,.31,rock.r-rock.b)*step(140.5,surface);
+            stone=mix(rock*.71+stone*.3,rock,carved);
+          }
+          float top=smoothstep(.51,.94,vColor.g);
+          float wet=1.-smoothstep(.19,.51+.14*micro.b,p.y);
+          float island=(1.-smoothstep(2.9,3.2,abs(p.x-.32)))*(1.-smoothstep(1.4,1.65,abs(p.z-4.1)));
+          wet=mix(1.-smoothstep(-.56,-.18,p.y),wet,island);
+          float moss=smoothstep(.50,.76,stain)*(.22+.78*top)*(.29+wet*.75)*(1.-carved);
+          stone=mix(stone,vec3(.22,.276,.133)*(.66+micro.b),moss);
+          float relief=clamp(1.+fleck+.28*(micro.b-.5)+.23*(crag.b-.5),.59,1.38);
+          tint=stone*mix(relief,1.,carved*.81)*(.85*vColor.r+.135)*mix(vec3(1.),vec3(.56,.68,.66),wet);
+          tint+=vec3(.096,.11,.099)*wet*top*micro.b;
+          tint=mix(tint,vec3(.88,.58,.245)*(.72+.4*stain),carved*.62);
+        }else if(uSource&&surface==200.0){
+ vec2 n=vMaterial.xy;
+ vec3 eye=normalize(uCamera-vWorld);
+ vec3 normal=normalize(vec3(n.x,n.y,-sqrt(max(.001,1.-dot(n,n)))));
+ vec3 ref=reflect(-eye,normal);
+ float fres=pow(1.-clamp(dot(eye,normal),0.,1.),4.);
+ vec3 env=texture2D(uPeaks,vec2(fract(.5+atan(ref.x,ref.z)/6.2831853),clamp(.54-ref.y*.6,.02,.52))).rgb;
+ float h=max(0.,1.-length((n-vec2(-.33,.43))*vec2(2.1,3.)));
+ tint=mix(tint*vec3(.92,1.,1.),env,.085+.26*fres);
+ tint+=vec3(.16,.146,.102)*pow(max(0.,dot(ref,normalize(vec3(.87,.52,.19)))),18.);
+ tint*=vec3(1.,.88,.82); tint+=vec3(.82,.75,.55)*h*h*h+.085*pow(abs(vMaterial.y),6.);
+ }else if(surface==109.0){vec3 raw=texture2D(uTerraces,vMaterial.xy).rgb;vec2 p=vWorld.xz;vec3 detail=texture2D(uTurf,p*.43).rgb;float green=smoothstep(-.03,.12,raw.g-raw.r);float grain=sin(29.*p.x+sin(p.y*2.)+p.y*4.);tint=mix(raw*vec3(.64,.7,.7),mix(vec3(.26,.42,.16),vec3(.79,.75,.32),.44+.30*sin(vWorld.y*9.)+.21*sin(.33*p.y)),green)*(.55+detail*1.09+.075*grain*green);}else if(surface==108.0){
           vec2 p=vWorld.xz;float furrow=sin(22.*p.x+3.*sin(p.y*.46)+p.y*3.);
           float gleam=texture2D(uTurf,p*.24).g;
           tint*=.79+.52*gleam+.084*furrow+.033*sin(p.y*62.+uClock);
@@ -709,8 +821,14 @@ function createDepthRenderer() {
         } else if(surface==107.0){
           vec2 st=vMaterial.xy;
           float strand=sin(st.x*89.+2.*sin(st.x*21.)+st.y*6.-uClock*3.);
+          vec3 flowTex=texture2D(uRelief,vec2(st.x*1.15,st.y*.35-uClock*.39)).rgb;
+          strand+=flowTex.b*.74;
           float spray=sin(34.*st.y-uClock*9.+strand*2.+st.x*13.);
-          tint=mix(vec3(.22,.45,.43),vec3(.9,.98,.97),.41+.14*strand+.10*spray+.21*pow(st.y,4.));
+          float edge=smoothstep(.0,.16,min(st.x,1.-st.x));
+          float ribbons=.5+.5*sin(st.x*121.+flowTex.g*6.+spray*.43);
+          if(edge<.16+.26*flowTex.b&&ribbons<.46)discard;
+          float foam=.13+.25*strand+.18*spray+.32*pow(st.y,4.)+.21*ribbons+.28*flowTex.b;
+          tint=mix(vec3(.115,.194,.173),vec3(.895,.937,.895),clamp(foam,0.,1.));
         } else if(surface==104.0){
           vec2 p=vWorld.xz;
           float reach=(1.-smoothstep(8.,14.,p.y))*(1.-smoothstep(18.,22.,p.x))*smoothstep(11.4,13.4,p.x);
@@ -730,7 +848,10 @@ function createDepthRenderer() {
           float facing=max(0.0,dot(normal,sight));
           float air=1.0-facing;
           float fresnel=.043+.86*air*air*air*air;
-          vec3 sky=vec3(.37,.52,.53)+vec3(.20,.21,.18)*fresnel;
+          vec3 bounce=reflect(-sight,normal);
+          vec3 sky=texture2D(uPeaks,vec2(fract(.5+atan(bounce.x,bounce.z)/6.2831853),clamp(.52-bounce.y*.74,.01,.54))).rgb;
+          sky=mix(vec3(.255,.435,.415),sky,.71);
+          fresnel=.12+.85*air*air*air;
           vec3 clearWater=mix(vec3(.26,.34,.23),vec3(.064,.24,.235),smoothstep(.04,1.25,depth));
           float glint=pow(max(0.0,dot(reflect(-vec3(.865,.465,.188),normal),sight)),52.0);
           float refractLight=(.5+.5*sin(waveA+sin(waveB)*1.9))*(.5+.5*cos(waveB-sin(micro)*.32));
@@ -741,15 +862,20 @@ function createDepthRenderer() {
           opacity=mix(opacity,max(opacity,.76+.18*fresnel),reach);
         } else if(surface==102.0){
           vec2 p=vMaterial.xy;
-          float reach=length(p-vec2(.38,-.17));
+          float reach=length(p-vec2(.31,-.15));
           float wave=sin(reach*55.0-uClock*4.2);
           float spread=exp(-reach*2.7);
           vec3 normal=normalize(vec3(.045*sin(p.x*28.0+p.y*8.0-uClock),1.0,.10*wave*spread));
           vec3 sight=normalize(uCamera-vWorld);
           float reflectance=pow(1.0-max(0.0,dot(normal,sight)),3.0);
           float glint=pow(max(0.0,dot(reflect(vec3(-.68,-.65,-.34),normal),sight)),18.0);
-          tint=mix(vec3(.16,.31,.25),vec3(.62,.72,.67),.13+reflectance*.59);
-          tint+=vec3(.17,.20,.15)*pow(.5+.5*wave,9.0)*spread+vec3(.25,.23,.18)*glint;
+          vec3 ref=reflect(-sight,normal);
+          vec3 env=texture2D(uPeaks,vec2(fract(.5+atan(ref.x,ref.z)/6.2831853),clamp(.49-ref.y*.57,.01,.535))).rgb;
+          float sediment=texture2D(uRelief,vWorld.xz*.65+normal.xz*.075).b;
+          float contact=smoothstep(.76,1.18,length((vWorld.xz-vec2(.06,4.22))*vec2(.91,1.28)+normal.xz*.42));
+          tint=mix(vec3(.083,.205,.164)*(.71+.55*sediment),env,.105+reflectance*.57)*(.47+.53*contact);
+          tint+=vec3(.59,.62,.55)*exp(-reach*6.)*(.76+.24*wave+.35*sin(p.x*92.+uClock*8.)*sin(p.y*116.-uClock*9.));
+          tint+=vec3(.11,.14,.12)*pow(.5+.5*wave,9.0)*spread+vec3(.25,.23,.18)*glint;
         } else if(surface==99.0){
           opacity*=texture2D(uTree,vec2(.5)+vMaterial.xy*.5).a;
           tint=vec3(.94,.94,.85);
@@ -794,7 +920,11 @@ function createDepthRenderer() {
           float bank=step(11.30,vWorld.x)*smoothstep(-1.6,0.0,vWorld.z)*(1.0-smoothstep(49.0,57.0,vWorld.z));
           float waterline=(1.0-smoothstep(.05,.37,abs(vWorld.y+.56)))*bank;
           ground=mix(ground*hillside,ground*vec3(.76,.73,.62),waterline*.68);
-          tint*=ground;
+          float patchy=texture2D(uRelief,vWorld.xz*.061).b;
+          vec3 meadow=texture2D(uTurf,mat2(.14,-.18,.18,.14)*vWorld.xz).rgb;
+          float grow=smoothstep(.25,.80,abs(normal.y))*smoothstep(-.51,.12,vWorld.y);
+          ground=mix(ground,meadow*vec3(1.04,1.17,1.12),grow*.38);
+          tint*=ground*mix(vec3(.79,.94,1.03),vec3(1.08,1.01,.88),patchy)*(.84+.28*texture2D(uRelief,vWorld.xz*.43).b);
         } else if(surface>93.5){
           vec2 p=vMaterial.xy;
           float t=uClock;
@@ -813,9 +943,11 @@ function createDepthRenderer() {
           tint*=mix(vec3(.42,.51,.29),tuft.rgb,.54);
         } else if(surface>91.5){
           vec2 ground=vWorld.xz;
-          vec3 grass=texture2D(uTurf,ground*.56).rgb;
+          vec3 grass=texture2D(uTurf,ground*.29).rgb;
+          vec3 dry=texture2D(uTurf,mat2(.16,-.21,.21,.16)*ground).rgb;
+          grass=mix(grass,dry,.41)*vec3(.93,1.0,1.09);
           float variation=.91+.17*texture2D(uTurf,ground*.121).g;
-          tint*=grass*1.58*variation;
+          tint*=grass*1.37*variation;
         } else if(surface>90.5){
           vec2 p=vWorld.xz;
           float flow=sin(p.x*4.2+p.y*1.75-uClock*2.15);
@@ -856,7 +988,11 @@ function createDepthRenderer() {
             vec2 atlasUV=(tile+(uv*252.0+2.0)/256.0)/8.0;
             vec4 detail=(index>=39.0&&index<42.0)?vec4(.5,.5,1.0,1.0):${atlasSample}(uSourceDetail,atlasUV${atlasArguments});
             if(detail.a<.39) discard;
-            float relief=clamp(1.0+dot(detail.rg-vec2(.5),vec2(.39,-.48)),.75,1.22);
+            float relief=clamp(1.0+dot(detail.rg-vec2(.5),vec2(.51,-.61)),.68,1.29);
+            if(distance(uCamera,vWorld)<14.){
+              vec3 pore=texture2D(uRelief,vMaterial.xy*1.33).rgb;
+              relief*=1.+(.135*(pore.b-.5)+dot(pore.rg-.5,vec2(.09,-.14)))*(1.-smoothstep(7.,14.,distance(uCamera,vWorld)));
+            }
             tint*=${atlasSample}(uSourceAtlas,atlasUV${atlasArguments}).rgb*relief*mix(.65,1.0,detail.b);
           }
         } else if(surface>.5){
@@ -864,6 +1000,8 @@ function createDepthRenderer() {
           vec3 sampleTint=timber?texture2D(uWood,vMaterial.xy).rgb:texture2D(uStone,vMaterial.xy).rgb;
           float light=dot(sampleTint,vec3(.299,.587,.114));
           tint=mix(tint,tint*(.46+light*1.08),timber?.64:surface>2.5?.40:.82);
+          vec3 fiber=texture2D(uRelief,vMaterial.xy*(timber?vec2(2.8,.28):vec2(1.21))).rgb;
+          tint*=.94+.115*fiber.b+dot(fiber.rg-.5,vec2(.116,-.13));
         }
         if(uOutside&&(surface<89.5||(surface>91.5&&surface<93.5)||surface>94.5)){
           vec2 uv=(vWorld.xz+vec2(15.0,21.0))/vec2(34.0,52.0);
@@ -871,29 +1009,89 @@ function createDepthRenderer() {
           float mask=smoothstep(0.0,.05,min(edge.x,edge.y));
           float shadow=mix(1.0,texture2D(uShade,uv).r,mask);
           tint*=mix(shadow,1.0,clamp(vWorld.y*.19,0.0,1.0));
-          tint*=vec3(1.075,1.042,.992);
+          tint*=vec3(1.078,1.049,1.015);
+          vec2 fieldUV=(vWorld.xz+vec2(32.,58.))/vec2(64.,96.);
+          float bakedSun=texture2D(uBakedSun,fieldUV).r;
+          tint*=mix(vec3(.855,.912,.987),vec3(1.26,1.143,.974),smoothstep(.39,.99,bakedSun))*(1.-smoothstep(.05,1.3,vWorld.y))+vec3(smoothstep(.05,1.3,vWorld.y));
         }
         if(uOutside){
-          float air=smoothstep(34.0,132.0,distance(uCamera,vWorld));
-          tint=mix(tint,vec3(.66,.75,.72),air*.43);
+          float d=distance(uCamera,vWorld);
+          if(surface<.5&&uSource&&d<22.){
+            vec2 local=vec2(vWorld.x+vWorld.z,vWorld.y+.13*vWorld.z);
+            float sunbleach=texture2D(uRelief,local*.23).b;
+            float plaster=texture2D(uRelief,local*1.42).b;
+            float grain=texture2D(uWood,local*vec2(.43,.105)).r;
+            float timber=smoothstep(.045,.175,tint.r-tint.b);
+            float patina=(sunbleach-.5)*.15+(plaster-.5)*.23+(grain-.47)*.48*timber;
+            tint*=1.+patina*(1.-smoothstep(12.,22.,d));
+          }
+          float foot=1.-smoothstep(.025,.52,vWorld.y);
+          if(vWorld.y>.025&&surface!=102.&&surface!=107.)tint*=1.-.15*foot;
+          float shaft=texture2D(uBakedSun,(vWorld.xz-vWorld.y*vec2(1.52,.366)+vec2(32.,58.))/vec2(64.,96.)).r;
+          tint+=vec3(.042,.029,.014)*shaft*smoothstep(3.,13.,d)*(1.-smoothstep(14.,32.,d));
+ float air=smoothstep(20.,123.,d);
+ float haze=(1.-exp(-.014*max(0.,d-8.)))*(.69-.28*smoothstep(1.,12.,vWorld.y));
+ vec3 ray=normalize(vWorld-uCamera);
+ float glow=pow(max(0.,dot(ray,normalize(vec3(.87,.46,.19)))),5.);
+ tint=mix(tint,vec3(.86,.82,.73)+glow*vec3(.21,.095,.018),haze);
+ vec2 tea=vWorld.xz-vec2(6.19,15.29);
+ if(abs(vWorld.y-.658)<.012) tint*=1.-.42*exp(-9.*dot(tea,tea))-.37*exp(-11.*dot(tea+vec2(.55,0.),tea+vec2(.55,0.)));
+ vec3 hearth=vWorld-vec3(3.67,.57,18.84);
+ tint+=vec3(.29,.092,.022)*exp(-.32*dot(hearth,hearth))*(1.+.048*sin(uClock*6.));
+ tint+=glow*vec3(.084,.054,.023)*smoothstep(2.,24.,d);
+          tint=(tint-.36)*1.071+.375;
+          tint+=vec3(.05,.106,.113)*max(0.,.34-tint.g);
+          tint+=vec3(.089,.052,.022)*exp(-.056*dot(hearth,hearth));
+          tint=mix(tint,vec3(.71,.825,.81),air*.60);
         } else if(uSaleroom){
-          vec2 pool=(vWorld.xz-vec2(-1.55,10.08))*vec2(1.1,.87);
-          float spot=exp(-dot(pool,pool)*.66);
-          float wall=smoothstep(5.6,6.15,abs(vWorld.x));
-          float bay=abs(mod(vWorld.z-.56,2.56)-1.28);
-          float wash=wall*exp(-bay*bay*2.7-pow((vWorld.y-2.35)*.60,2.0));
-          tint*=vec3(1.02,.98,.91)+vec3(.73,.66,.49)*spot+vec3(.48,.39,.22)*wash;
+          vec3 p=vWorld;
+          vec2 pool=(p.xz-vec2(-1.55,10.08))*vec2(1.25,1.08);
+          float spot=exp(-dot(pool,pool)*.74);
+          float bay=mod(p.z-1.10,2.56)-1.28;
+          float wash=smoothstep(5.35,6.18,abs(p.x))*exp(-bay*bay*1.54-pow(abs(p.y-2.5)*.72,2.));
+          float stage=smoothstep(8.45,10.,p.z);
+          float light=exp(-pow(abs(abs(p.x)-1.6)*.79,2.)-pow(abs(p.y-2.6)*.62,2.))*stage;
+          if(p.y<.06||p.z>8.93&&p.y<.345){
+            vec2 uv=clamp((p.xz+vec2(6.55,.7))/vec2(13.1,13.5),.003,.997);
+            vec2 shadow=texture2D(uTerraces,uv).rg;
+            tint*=mix(.39,1.12,shadow.x)*(.52+.52*shadow.y);
+            if(abs(p.x)<1.225&&p.z>.2&&p.z<8.6&&p.y>.031){
+              vec2 scroll=vec2(abs(p.x)-.934,mod(p.z,.32)-.16);
+              float lozenge=abs(abs(scroll.x)+abs(scroll.y)-.082);
+              float braid=(1.-smoothstep(.004,.013,lozenge))*(1.-step(.135,abs(scroll.x)));
+              tint=mix(tint,vec3(.55,.351,.176),braid*.83);
+              tint*=.88+.28*texture2D(uRelief,p.xz*1.9).b;
+            }
+          }
+          if(surface==0.&&uSource){
+            vec2 uv=vec2(p.x+p.z,p.y+.1*p.z);
+            tint*=.91+.18*texture2D(uRelief,uv*.57).b;
+          }
+          float aisle=exp(-p.x*p.x*.51);
+          float lamps=exp(-pow(abs(mod(p.z-1.85,3.)-1.5)*.96,2.))*aisle;
+          vec3 key=vec3(1.06,1.066,1.055)+vec3(.44,.343,.195)*wash+vec3(.37,.29,.175)*light+vec3(.285,.211,.11)*lamps;
+          tint=tint*key+vec3(.024,.019,.015);
+          tint+=vec3(.038,.021,.012)*stage;
+          if(p.y>1.31&&p.y<2.12&&spot>.58&&!uSource){
+            tint=vColor.rgb*vec3(.96,1.022,1.025)+vec3(.021,.023,.016);
+            float sheen=max(0.,1.-length((p.xy-vec2(-1.68,1.59))*vec2(10.,21.)));
+            tint+=vec3(.115,.122,.097)*sheen*sheen;
+          }
+          if(surface==224.)tint=vec3(1.,.864,.658);
+          if(surface==225.)tint*=.83-.48*exp(-dot(pool,pool)*24.);
+          if(p.y>4.1&&p.y<4.32&&tint.r>.48)tint=mix(tint,vec3(1.,.837,.54),.67);
+          tint+=vec3(.16,.103,.039)*exp(-abs(p.y-3.78)*6.)*lamps;
         }
         gl_FragColor=vec4(tint*opacity,opacity);
       }`]
   ];
   for(const [type,source] of sources) {
     const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);
-    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)) return null;
+    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){console.error(gl.getShaderInfoLog(shader));return null;}
     gl.attachShader(program,shader);
   }
   gl.linkProgram(program);
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS)) return null;
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){console.error(gl.getProgramInfoLog(program));return null;}
   surface.id='scene-world';
   surface.setAttribute('aria-hidden','true');
   document.getElementById('scene').before(surface);
@@ -926,7 +1124,7 @@ function createDepthRenderer() {
     const image=new Image();
     image.onload=()=>{
       const source=document.createElement('canvas');
-      source.width=source.height=uniform==='uTerraces'?1024:uniform==='uLodge'?Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE)):tuft?256:512;
+      source.width=source.height=uniform==='uTerraces'?1024:uniform==='uLodge'?Math.min(4096,gl.getParameter(gl.MAX_TEXTURE_SIZE)):tuft?512:Math.min(2048,image.naturalWidth);
       source.getContext('2d').drawImage(image,0,0,source.width,source.height);
       gl.activeTexture(gl.TEXTURE0+index);gl.bindTexture(gl.TEXTURE_2D,texture);
       try {
@@ -993,9 +1191,19 @@ function createDepthRenderer() {
   const grassDirectory='./'+encodeURIComponent('hall')+'/workshop-v2/';
   surfaceTextures.push(
     repeatingTexture(['uTurf',grassDirectory+'jingdezhen-turf.jpg'],6),
-    repeatingTexture(['uGrassTuft',grassDirectory+'jingdezhen-grass-tuft.png'],7),repeatingTexture(['uLodge',grassDirectory+'../workshop-v4/finish/lodge.jpg?v=12'],8),repeatingTexture(['uTerraces',grassDirectory+'../workshop-v4/rice-terraces.jpeg'],9)
+    repeatingTexture(['uGrassTuft',grassDirectory+'jingdezhen-grass-tuft.png'],7),repeatingTexture(['uLodge',grassDirectory+'../workshop-v4/finish/lodge.jpg?v=12'],8),repeatingTexture(['uTerraces','./auction-light.jpg'],9)
   );
   if(location.protocol!=='file:'){
+    for(const [name,url] of [['uRelief','relief.jpg'],['uPeaks','mountains.jpg'],['uBakedSun','shadows.png']]){
+      const texture=gl.createTexture(),slot=surfaceTextures.length;
+      surfaceTextures.push({texture,location:gl.getUniformLocation(program,name)});
+      gl.activeTexture(gl.TEXTURE0+slot);gl.bindTexture(gl.TEXTURE_2D,texture);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([206,222,221,255]));
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,name==='uRelief'?gl.REPEAT:gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,name!=='uBakedSun'?gl.REPEAT:gl.CLAMP_TO_EDGE);
+      const img=new Image();img.onload=()=>{gl.activeTexture(gl.TEXTURE0+slot);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);if(name==='uRelief'){gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);detailFiltering();}};img.src=url;
+    }
     const treeImage=new Image();
     treeImage.onload=()=>{
       const treeCanvas=document.createElement('canvas');
@@ -1050,7 +1258,7 @@ function createDepthRenderer() {
   }
   if(location.protocol!=='file:'&&gl.getExtension('OES_element_index_uint')){
     const root='./'+encodeURIComponent('hall')+'/workshop-v4/';
-    const workshopAsset=name=>root+name+'?revision=12';
+    const workshopAsset=name=>root+name+'?revision=shanshui4';
     function applyArchitectureTiles(context,source,imported){
       if(!imported) return;
       const tile=source.width/8,extent=imported.height;
@@ -1121,7 +1329,7 @@ function createDepthRenderer() {
         const finish=await fetch(workshopAsset('finish/layout.json')).then(r=>r.ok?r.json():{}).catch(()=>({}));
         Object.assign(layout,finish);
         if(layout.landscapeWater)Object.assign(layout.landscapeWater,{"file": "creek-continuous.bin", "bounds": [10.25, -0.5759999752044678, -40.53999999910593, 60.15999984741211, -0.5759999752044678, 56.689998626708984], "vertices": 3105, "indices": 16701});
-        layout.terraces={"vertices":50052,"indices":79872,"bounds":[-33,-2,-14,-11,9,19],"worldSpace":true,"file":"rice-terraces.bin"};
+        layout.terraces=await fetch(workshopAsset('wetlands.json')).then(r=>r.json());
         await Promise.allSettled(Object.entries(layout).map(async ([key,info])=>{
           if(['floor','rack','exterior','pavilion','furniture','rearGate','landscapeBuildings'].includes(key)) return;
           const response=await fetch(workshopAsset((info.file??key+'.bin')+'.dat'));
@@ -1168,7 +1376,7 @@ function createDepthRenderer() {
             };
           }
         }));
-        yardCells=null;
+        yardCells=await sceneryReady;yardPrepared=!!yardCells;window.readyYard=true;
         const prepare=()=>{
           if(yardCells||state.mode==='game')return;
           ensureYard();
@@ -1194,7 +1402,13 @@ function createDepthRenderer() {
       if(['landscapeWaterworks','rearGate','landscapeRoof','landscapeBuildings','furniture','rearFurniture','rearShelf','rearVats'].includes(key)||key==='pavilionTiles'||key==='landscapeBridge'&&workshopMeshes.has('gardenBridge')) continue;
       if((key==='landscapeWater')!==waterPass) continue;
 
+      if(key==='kilnLining'&&view.position[2]<7.6)continue;
       if(key==='lodgeRoof'&&view.position[2]>-7&&view.ahead[2]>.64)continue;
+      if(key==='lodgeRoof'&&view.position[2]>-7.7&&view.position[2]<1&&view.position[0]>-2.4&&view.position[0]<13.6&&view.ahead[2]<-.83&&view.ahead[1]<.03){
+        const gap=view.position[2]+8.35;
+        if(gap<3.3&&view.position[0]>-2.6+gap*1.45&&view.position[0]<14-gap*1.45)continue;
+      }
+      if(key.startsWith('grove-')&&Math.hypot(mesh.center[0]-view.position[0],mesh.center[2]-view.position[2])>68+mesh.radius)continue;
       if(!visible(mesh.center,mesh.radius)) continue;
       gl.uniform1i(groundFlag,key==='landscapeTerrain'?1:0);
       gl.uniform1i(hillsFlag,key.startsWith('landscape')||key.startsWith('grove-')?1:0);
@@ -1213,7 +1427,7 @@ function createDepthRenderer() {
           if(visible(batch.center,batch.radius)){
             const [x,,z]=batch.center;
             const [eyeX,,eyeZ]=view.position;
-            const lodDistance=29+batch.radius*.48;
+            const lodDistance=(key==='kilnTea'?6:key.startsWith('cherry-')?13:key==='lodgeRoof'?10:18)+batch.radius*.54;
             const distant=batch.farCount&&(x-eyeX)**2+(z-eyeZ)**2>lodDistance*lodDistance;
             const first=distant?batch.farStart:batch.start,length=distant?batch.farCount:batch.count;
             if(count&&first!==start+count){
@@ -1232,6 +1446,30 @@ function createDepthRenderer() {
     gl.uniform1i(groundFlag,0);gl.uniform1i(hillsFlag,0);gl.uniform1i(fromSource,0);
   }
   const bakedBuffers=new WeakMap();
+  const skyBuffer=gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),gl.STATIC_DRAW);
+  function sky(){
+    gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);
+    gl.vertexAttribPointer(place,3,gl.FLOAT,false,0,0);
+    gl.disableVertexAttribArray(color);gl.disableVertexAttribArray(materialPlace);
+    gl.vertexAttrib3f(materialPlace,0,0,-100);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.enableVertexAttribArray(color);gl.enableVertexAttribArray(materialPlace);
+  }
+  async function loadStatic(key){
+    const [meta,data]=await Promise.all([fetch(key+'.json').then(r=>r.json()),fetch(key+'.cache').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]);
+    const cells=[];cells.translucent=meta.translucent.filter(f=>f[6]!==99);
+    const buffer=gl.createBuffer(),index=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data,0,meta.vertices*10),gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint32Array(data,meta.vertices*40),gl.STATIC_DRAW);
+    bakedBuffers.set(cells,{buffer,index,batches:meta.batches,room:key==='kiln'?'workshop':'auction'});
+    return cells;
+  }
+  const sceneryReady=loadStatic('kiln').catch(()=>null);
+  loadStatic('auction').then(c=>auctionCells=c).catch(()=>{});
   let priorBaked=null;
   function drawBakedScenery(cells,visible) {
     if(!cells) return;
@@ -1274,7 +1512,7 @@ function createDepthRenderer() {
       if(!visible)return;
     }
     if(!visible)return;
-    const {buffer,batches}=bakedBuffers.get(cells);
+    const {buffer,batches,index}=bakedBuffers.get(cells);
     priorBaked=cells;
     gl.uniform1i(fromSource,1);gl.uniform1i(fromBaked,1);
     for(const [key,value] of [['Stretch',[1,1,1]],['Offset',[0,0,0]]]) gl.uniform3fv(sourceUniforms[key],value);
@@ -1282,8 +1520,17 @@ function createDepthRenderer() {
     gl.vertexAttribPointer(place,3,gl.FLOAT,false,40,0);gl.vertexAttribPointer(color,4,gl.FLOAT,false,40,12);
     gl.vertexAttribPointer(materialPlace,3,gl.FLOAT,false,40,28);
     gl.enable(gl.CULL_FACE);gl.frontFace(gl.CW);
-    for(const {first,count,center,radius,visitor} of batches)
-      if((!visitor||workshop.firings>0)&&visible(center,radius)) gl.drawArrays(gl.TRIANGLES,first,count);
+    if(index)gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,index);
+    let start=0,size=0;
+    for(const q of batches){
+      if((q.visitor&&!workshop.firings)||!visible(q.center,q.radius))continue;
+      if(!index){gl.drawArrays(gl.TRIANGLES,q.first,q.count);continue;}
+      const far=q.farCount&&Math.hypot(q.center[0]-view.position[0],q.center[2]-view.position[2])>20+q.radius;
+      const at=far?q.farStart:q.first;
+      if(size&&start+size!==at){gl.drawElements(gl.TRIANGLES,size,gl.UNSIGNED_INT,start*4);size=0;}
+      if(!size)start=at;size+=far?q.farCount:q.count;
+    }
+    if(size)gl.drawElements(gl.TRIANGLES,size,gl.UNSIGNED_INT,start*4);
     gl.disable(gl.CULL_FACE);gl.frontFace(gl.CCW);
     gl.uniform1i(groundFlag,0);gl.uniform1i(hillsFlag,0);gl.uniform1i(fromSource,0);gl.uniform1i(fromBaked,0);
   }
@@ -1331,6 +1578,7 @@ function createDepthRenderer() {
     gl.vertexAttribPointer(color,4,gl.FLOAT,false,40,12);
     gl.vertexAttribPointer(materialPlace,3,gl.FLOAT,false,40,28);
     gl.drawArrays(gl.TRIANGLES,0,transparentStart);
+    if(state.mode==='game'&&state.room==='workshop'){sky();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.vertexAttribPointer(place,3,gl.FLOAT,false,40,0);}
     if(state.mode==='game'&&state.room==='workshop'&&workshopMeshes.has('landscapeWater')){
       gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
       drawSourceWorkshop(visible,true);
@@ -1438,6 +1686,7 @@ function sourceWorkshopPlacement(key,bounds) {
     }
     return {stretch,offset};
   }
+  if(key==='kilnLining')return {stretch:[.708,.51,.502],offset:[2.7448,4.3044,34.05]};
   if(key.startsWith('kiln')){
     const stretch=[.72,.51,.63];
     return {stretch,offset:[kilnSite.x-1.285*stretch[0],8.44*stretch[1],kilnSite.z+29.04*stretch[2]]};
@@ -1674,7 +1923,7 @@ function litFace(points,color,gloss,texture,normal,toward,yard=false) {
     diffuse=diffuse*(z>6&&z<14?.53:.70)+key*(y>.8&&y<2.22?.47:.20)+axis;
   }
   const halfway=gloss?Math.max(0,dot(normal,unit(add(light,unit(toward))))):0;
-  const specular=gloss*(.35*halfway**9+.65*halfway**56);
+  const specular=gloss*(.26*halfway**9+.52*halfway**54+.36*halfway**170+.095*(1-Math.min(1,Math.abs(dot(normal,unit(toward)))))**4);
   return color.map((channel,i)=>clamp(Math.round(channel*diffuse+specular*[160,151,118][i]+texture),0,255));
 }
 function box(center,size,color,angle=0,material=0) {
@@ -1961,7 +2210,7 @@ function gardenPine(x,y,z) {
   }
 }
 
-const lodgeBlocks=[];
+const lodgeBlocks=[[13.43,13.829999999999998,7.28,7.680000000000001],[14.38,14.78,6.33,6.73],[13.43,13.829999999999998,9.32,9.719999999999999],[14.38,14.78,10.270000000000001,10.67],[17.37,17.77,7.28,7.680000000000001],[16.42,16.82,6.33,6.73],[17.37,17.77,9.32,9.719999999999999],[16.42,16.82,10.270000000000001,10.67],[16.815,17.395,6.58,10.42],[-6.4399999999999995,-2.76,-32.05,-27.35],[2.76,6.4399999999999995,-32.05,-27.35],[-3.8000000000000003,-1.1,-42.27,-40.73],[-9.475,-8.565,-9.755,-8.725],[-5.635,-4.725,-9.755,-8.725]];
 function buildLodge(){
   lodgeBlocks.length=0;
   const timber=[110,55,32],dark=[70,39,28],gold=[203,157,80],tile=[59,69,73],chalk=[230,220,195];
@@ -2012,10 +2261,10 @@ function buildLodge(){
       lodgeBlocks.push([a-.2,a+.2,b-.2,b+.2]);
       if(!workshopMeshes.has('teaRoof'))post(a,b);
     }
-    if(i>0){block(x+i*2,.47,z,.58,.11,3.84,timber,true);
-    for(const j of [-1,0,1]) block(x+i*2,.22,z+j*1.6,.38,.44,.18,dark);
-    for(const h of [.56,.95]) block(x+i*2.22,h,z,.10,.09,4.08);
-    for(let j=-8;j<=8;j++) block(x+i*2.22,.74,z+j*.22,.04,.4,.04);}
+    if(i>0){block(x+i*1.505,.47,z,.58,.11,3.84,timber,true);
+    for(const j of [-1,0,1]) block(x+i*1.505,.22,z+j*1.6,.38,.44,.18,dark);
+    for(const h of [.56,.95]) block(x+i*1.725,h,z,.10,.09,4.08);
+    for(let j=-8;j<=8;j++) block(x+i*1.725,.74,z+j*.22,.04,.4,.04);}
     const a=x+i*1.48,b=z+2.12;
     cylinder([a,2.48,b],.017,.55,dark);
     cylinder([a,2.23,b],.025,.35,gold);
@@ -3121,10 +3370,10 @@ function drawAuctionBoard() {
   ctx.fillStyle=ink;ctx.font=`600 ${clamp(unit*.29,10,34)}px SimSun,serif`;
   ctx.fillText('婺州窑瓷器拍卖',x,y-unit*.41);
   ctx.fillStyle='#eee1c8';ctx.font=`${clamp(unit*.17,9,22)}px sans-serif`;
-  const lot=state.pieceId?cupName().slice(0,17):'等待拍品';
+  const lot=state.pieceId?cupName().slice(0,17):activeSlot===null?'青釉盏  ·  示范器型':'等待拍品';
   ctx.fillText(lot,x,y-unit*.04);
   ctx.fillStyle=ink;ctx.font=`600 ${clamp(unit*.19,10,28)}px sans-serif`;
-  const status=auction.status==='sold'?`落槌  ·  ${auction.highest.amount} 窑币`:auction.highest?`当前出价  ${auction.highest.amount} 窑币`:hasFinishedPiece()?`起拍价  ${auction.reserve} 窑币`:'竞价信息';
+  const status=auction.status==='sold'?`落槌  ·  ${auction.highest.amount} 窑币`:auction.highest?`当前出价  ${auction.highest.amount} 窑币`:hasFinishedPiece()?`起拍价  ${auction.reserve} 窑币`:activeSlot===null?'参观模式  ·  非交易':'竞价信息';
   ctx.fillText(status,x,y+unit*.28);
 }
 function museumRoom(time) {
@@ -3257,8 +3506,8 @@ function renderScene(state,time) {
   const courtyard=state.mode==='game'&&state.room==='workshop';
   const walking=courtyard&&state.walk;
   const cssW=canvas.clientWidth,cssH=canvas.clientHeight;
-  const ratio=Math.min(devicePixelRatio,(walking?1920*yardResolution:1700)/Math.max(1,cssW),
-    (walking?1120*yardResolution:1120)/Math.max(1,cssH));
+  const cap=quality===2?3840:quality===1?2560:1536;
+  const ratio=Math.min(Math.max(devicePixelRatio,quality===2?1.5:1),cap/Math.max(1,cssW),cap*.64/Math.max(1,cssH));
   const wantedW=Math.max(320,Math.round(cssW*ratio));
   const wantedH=Math.max(240,Math.round(cssH*ratio));
   if(canvas.width!==wantedW||canvas.height!==wantedH) { canvas.width=wantedW;canvas.height=wantedH; }
@@ -3306,7 +3555,8 @@ function renderScene(state,time) {
     if(state.room==='museum') museumRoom(time);
     else if(state.room==='auction') {
       auctionRoom();
-      if(hasFinishedPiece()) displayBowl(state.shape,auctionStage.pedestal,.82,time*.37);
+      if(hasFinishedPiece()) displayBowl(state.shape,auctionStage.pedestal,.82,time*.37,96);
+      else if(activeSlot===null)lathe(auctionStage.pedestal,[[0,0],[.132,0],[.14,.04],[.147,.063],[.236,.106],[.305,.17],[.36,.247],[.399,.325],[.408,.355],[.39,.364],[.372,.308],[.311,.213],[.201,.13],[.09,.095],[0,.09]],[100,157,139],{segments:96,gloss:.76});
     } else {
       drawYard();
       wheelMarks(time,atStation&&step<=2&&!state.rimTool);
@@ -3354,7 +3604,7 @@ function renderScene(state,time) {
   }
   if(!drawDepth?.(faces,width,height,focus,bakedScenery)) drawFaces(ctx);
   if(!display&&state.room==='auction') drawAuctionBoard();
-  if(!display) exhibitSigns(state);
+  if(!display&&!document.body.classList.contains('panorama')) exhibitSigns(state);
   if(!display&&!state.stationTrip&&[1,2].includes(state.step)&&state.benchView==='section') labelClaySection(state.shape,state.step===1?state.depth:state.shape.openingDepth??1);
   if(state.mode==='game'&&state.step===9&&!state.waiting&&state.shape.kiln!=='electric') {
     drawFireMarker(state.holdingFuel?fuelAreas.mouth:fuelAreas.rack);
@@ -3576,7 +3826,7 @@ function nearbyEntrance() {
   return Object.values(gardenEntrances).find(place=>distanceTo(place)<.72);
 }
 function canWalk() {return state.mode==='game'&&(Boolean(activeDestination())||state.step===18||state.step===22);}
-function dialogOpen() {return ['heritage','arrival','notes','auction','shop','cabinet','customer','museum-case','saves'].some(name=>id(name).open);}
+function dialogOpen() {return ['heritage','arrival','notes','auction','shop','cabinet','customer','museum-case','saves'].some(name=>id(name)?.open);}
 function nearestCase() {return cases.reduce((a,b)=>distanceTo(a)<=distanceTo(b)?a:b);}
 function nextRoutePoint(place) {
   while(route.length&&distanceTo(route[0])<.13) route.shift();
@@ -3584,7 +3834,7 @@ function nextRoutePoint(place) {
 }
 function showWaypoint() {
   const place=activeDestination();
-  id('waypoint').hidden=!place||state.room==='auction'&&state.step===16&&distanceTo(place)<.78;
+  id('waypoint').hidden=!place||state.room==='auction'&&state.step===16&&(distanceTo(place)<.78||activeSlot===null);
   if(!place) return;
   const distance=distanceTo(place);
   const target=nextRoutePoint(place);
@@ -3602,7 +3852,7 @@ function syncAction() {
   const place=activeDestination();
   act.disabled=state.waiting||Boolean(place&&distanceTo(place)>=.78)||(!state.stationTrip&&((state.step===7&&(state.glaze.inner<1||state.glaze.outer<1))||(state.step===9&&!kilnReady())));
   const entrance=state.step===18?nearbyEntrance():null;
-  act.hidden=Boolean(state.passage)||state.step===18&&!entrance;
+  act.hidden=Boolean(state.passage)||state.step===18&&!entrance||state.step===16&&activeSlot===null;
   if(state.step===22) act.disabled=distanceTo(nearestCase())>1.55;
   const trip=stations[state.stationTrip];
   act.textContent=state.waiting?'请稍候…':state.stationReturnStep!=null?'放下坯体，继续返工':trip?.action??(entrance?'推开木门':stages[state.step][3]);
@@ -3648,6 +3898,7 @@ function renderUI() {
     id('guide').textContent=state.benchDraft?'坯体已经放回工位。走到台前，接着上次的工序做。':'走到拉坯台，取泥做下一件茶盏。';
     id('hint').textContent='按住 W 向前走，偏离时点「转向」，到台前按 E。';
   }
+  id('game').classList.toggle('guided-tour',state.step===18&&activeSlot===null);
   id('game').dataset.area=state.step===18||state.step===22?'free':'';
   id('firing-panel').hidden=state.step!==9||Boolean(trip);
   id('aim').hidden=!canWalk();id('movement').hidden=!canWalk();
@@ -3749,14 +4000,38 @@ function renderUI() {
   }
   if(state.step===9) drawFireControls(extras);
   if(state.step===10) id('hint').textContent='烧成后坯体已发生变化，可以冷却开窑查看结果。';
-  if(state.step===18) {
+  if(state.step===18&&activeSlot===null){
+    id('stage').textContent='金华 · 婺州窑';
+    id('hint').textContent='WASD 行走，拖动转向。H 隐藏界面，Q 切换画质。';
+    const make=button(state.benchDraft?'继续制瓷':'开始制瓷',()=>walkTo(19));
+    make.className='primary';
+    const menu=document.createElement('div');menu.id='tour-menu';menu.hidden=true;
+    const more=button('更多地点',()=>{
+      menu.hidden=!menu.hidden;more.setAttribute('aria-expanded',String(!menu.hidden));
+      more.textContent=menu.hidden?'更多地点':'收起';
+    });
+    more.setAttribute('aria-controls','tour-menu');more.setAttribute('aria-expanded','false');
+    function visit(key){
+      if(state.waiting||state.passage)return;
+      if(!menu.hidden)more.click();
+      if(key===4){standFromTea();openIntegratedMuseum();}
+      else if(key===6){standFromTea();route=[];keys.clear();enterAuctionBuilding();}
+      else if(key)jumpToStop('Digit'+key);
+    }
+    for(const [k,title] of [[1,'梯田'],[2,'溪亭'],[3,'柴窑'],[5,'迎客石']])menu.append(button(k+'  '+title,()=>visit(k)));
+    menu.append(button('去藏品柜',()=>{standFromTea();walkTo(14)}),button('去接订单',()=>{standFromTea();walkTo(15)}));
+    menu.append(button('四合院客舍',()=>{more.click();standFromTea();state.excursion={name:'四合院客舍',x:0,z:-40.3};guideRoute();syncAction();id('hint').textContent='沿箭头前往客舍，抵达后按 E 休息。'}));
+    extras.append(make,button('4  博物馆',()=>visit(4)),button('6  拍卖厅',()=>visit(6)),more,menu);
+    if(state.status&&!state.status.startsWith('1 梯田'))id('hint').textContent=state.status;
+  }else if(state.step===18) {
     const make=button(state.benchDraft?'继续制瓷':'开始制瓷',()=>walkTo(19));
     make.className='primary';
     extras.append(make,button(workshop.order?'查看定制订单':'去接订单',()=>walkTo(15)),button('打开工坊商店',openShop));
+    if(activeSlot===null)extras.append(button('参观拍卖厅',()=>{if(!state.waiting){state.seated=false;route=[];enterAuctionBuilding();}}));
     if(workshop.firings) extras.append(button(hasFinishedPiece()?'送拍':'去拍卖厅',()=>walkTo(13)));
-    extras.append(button('去藏品柜',()=>walkTo(14)),button('去瓷器博物馆',()=>walkTo(21)));
+    extras.append(button('去藏品柜',()=>walkTo(14)),button('去瓷器博物馆',()=>activeSlot===null?openIntegratedMuseum():walkTo(21)));
     for(const [name,x,z] of [['溪亭',15.6,8.5],['四合院客舍',0,-40.3]]){
-      extras.append(button('去'+name,()=>{state.excursion={name,x,z};state.seated=false;guideRoute();syncAction();id('hint').textContent='沿箭头步行，按「转向」校准方向。抵达后按 E 休息。'}))
+      extras.append(button('去'+name,()=>{state.excursion={name,x,z};standFromTea();guideRoute();syncAction();id('hint').textContent='沿箭头步行，按「转向」校准方向。抵达后按 E 休息。'}))
     }
     if(state.status) id('hint').textContent=state.status;
   }
@@ -3766,7 +4041,12 @@ function renderUI() {
     extras.append(button('对照宋盏',()=>openHeritage('copy')));
   }
   if(state.step===22) extras.append(button('去工坊出口',()=>walkTo(23)));
-  if(state.step===16&&!hasFinishedPiece()) extras.append(button('沿门廊回工坊',()=>walkTo(17)));
+  if(state.step===16&&activeSlot===null){
+    id('stage').textContent='婺州窑瓷器拍卖厅';
+    id('hint').textContent='沿中间过道走近青釉盏。烧好自己的作品后，可以带来竞拍。';
+  }
+  if(state.step===16&&activeSlot===null)extras.append(button('返回工坊',()=>crossThreshold(()=>{state.room='workshop';state.player={x:-4,z:1,yaw:-.95,pitch:.005};freeRoom();})));
+  if(state.step===16&&!hasFinishedPiece()&&activeSlot!==null) extras.append(button('沿门廊回工坊',()=>walkTo(17)));
   if(state.step===23) extras.append(button('继续参观',()=>{state.step=22;renderUI();}));
   drawBenchControls();
   drawWorkReadouts();
@@ -3929,6 +4209,7 @@ function facePoint(point) {
   state.player.pitch=-.10;
 }
 function guideRoute(turn=true) {
+  standFromTea();
   const target=activeDestination();
   route=target&&state.room==='workshop'?courtyardRoute(state.player,target):[];
   if(turn&&target) facePoint(nextRoutePoint(target));
@@ -4000,7 +4281,7 @@ function pushDoor(entry) {
 function enterAuctionBuilding() {
   crossThreshold(()=>{
     state.passage=null;doorStarts.delete('auction-return');
-    state.room='auction';state.player={x:0,z:.04,yaw:0,pitch:-.07};state.step=16;renderUI();
+    state.room='auction';state.player={x:0,z:.32,yaw:0,pitch:.022};state.step=16;renderUI();
     document.querySelector('[data-move="forward"]').focus();
   });
 }
@@ -4081,7 +4362,7 @@ function updateMovement(dt) {
   const forward=Number(moving.has('forward'))-Number(moving.has('back'));
   const right=Number(moving.has('right'))-Number(moving.has('left'));
   if(!forward&&!right) return;
-  state.seated=false;
+  standFromTea();
   const {yaw,x,z}=state.player;
   const waypoint=route[0];
   const following=Boolean(waypoint&&forward>0&&!right&&Math.cos(yaw-Math.atan2(waypoint.x-x,waypoint.z-z))>.88);
@@ -4151,7 +4432,7 @@ function courtyardWalkable(x,z) {
   if(!workshopMeshes.has('landscapeTerrain')&&insideBlock(x,z,[-6.11,-2.3,14.67,15.56])) return false;
   if(pavilionPostBlocks.some(block=>insideBlock(x,z,block))) return false;
   if(!workshopMeshes.has('rack')&&fallbackShelves.some(block=>insideBlock(x,z,block))) return false;
-  for(const key of ['kilnHall','kilnProps','kilnSaggers','kilnFirewood']){
+  for(const key of ['kilnHall','kilnProps','kilnSaggers','kilnFirewood','kilnTea']){
     if(workshopMeshes.get(key)?.collisions.some(block=>insideBlock(x,z,block,.13))) return false;
   }
   for(const key of [workshopMeshes.has('stockRack')?'stockRack':'rack','vats']){
@@ -4768,6 +5049,15 @@ id('arrival').addEventListener('close',()=>{
   state.welcome=false;
   renderUI();id('act').focus();
 });
+id('tour').onclick=()=>{
+ enter(false);state.player=location.hash==='#stone'?{x:0,z:0,yaw:0,pitch:-.15}:{x:-4,z:1,yaw:-.95,pitch:.005};
+ freeRoom('1 梯田 · 2 溪亭 · 3 柴窑'+(activeSlot===null?' · 4 展馆 · 5 迎客石 · 6 拍卖厅':'')+' ｜ H 隐藏界面 · Q 画质 · F 帧率');
+};
+if(['#tour','#stone'].includes(location.hash))window.addEventListener('load',async()=>{
+ const until=performance.now()+6500;
+ while(!window.readyYard&&performance.now()<until)await new Promise(r=>setTimeout(r,60));
+ if(state.mode==='intro'&&!dialogOpen())id('tour').click();
+});
 id('start').addEventListener('click',openSaves);
 const museumView=id('museum-view');
 function syncIntegratedMuseum() {
@@ -4781,18 +5071,19 @@ function syncIntegratedMuseum() {
   museumView.contentWindow.postMessage({type:'museum-collection',collection,masters:masterWorks,slot:activeSlot},location.origin);
 }
 function openIntegratedMuseum() {
-  if(activeSlot===null||!workshop.firings) return;
+  if((activeSlot===null||!workshop.firings)&&!(activeSlot===null&&state.step===18))return;
   if(location.protocol==='file:') {openSourceMuseumPilot();return;}
   keys.clear();pads.clear();
   museumView.hidden=false;
   id('app').inert=true;
   id('app').setAttribute('aria-hidden','true');
-  if(!museumView.getAttribute('src')) museumView.src='./hall/?in-game&wing=5';
+  if(!museumView.getAttribute('src')) museumView.src='./hall/?in-game&wing=shanshui4';
   museumView.contentWindow.focus();
   museumView.contentWindow.postMessage({type:'museum-open'},location.origin);
   syncIntegratedMuseum();
 }
 function returnFromMuseum() {
+  if(activeSlot===null){state.room='workshop';state.player={x:-4,z:1,yaw:-.95,pitch:.005};freeRoom('1 梯田 · 2 溪亭 · 3 柴窑 · 4 展馆 · 5 迎客石 · 6 拍卖厅');return;}
   state.room='workshop';
   state.player={x:museumReturn.x,z:museumReturn.end-.24,yaw:Math.PI,pitch:-.05};
   freeRoom('沿独立出口门廊走回院子。');
@@ -4839,10 +5130,38 @@ id('name').addEventListener('change',()=>{
   if(state.pieceId) archivePiece(pieceSnapshot(state.pieceId,cupName(),state.shape));
 });
 
-let yardResolution=1,slowYardFrames=0;
+let quality=1;
+let framesCount=0,measureStart=0;
+const meter=document.createElement('output');
+meter.style.cssText='position:fixed;right:15px;top:16%;z-index:25;pointer-events:none;background:#11221de0;color:#ffebbc;padding:7px 12px;font:14px monospace;border-radius:6px';
+meter.hidden=true;document.body.append(meter);
+const clarity=id('clarity');
+function setQuality(n){quality=n;clarity.textContent=['流畅','清晰','超清'][quality];}
+clarity.onclick=()=>setQuality((quality+1)%3);
+window.addEventListener('keydown',event=>{
+ if(event.repeat||dialogOpen()||!canWalk()||!museumView.hidden||event.ctrlKey||event.altKey||event.metaKey||event.target.closest?.('input,textarea,select'))return;
+ if(event.code==='KeyF'){meter.hidden=!meter.hidden;framesCount=0;measureStart=performance.now();meter.textContent='测量中';}
+ if(event.code==='Digit6'&&activeSlot===null&&!state.waiting&&!state.passage){
+   if(state.room==='workshop'&&state.step===18){state.seated=false;route=[];keys.clear();enterAuctionBuilding();}
+   else if(state.room==='auction'){crossThreshold(()=>{state.room='workshop';state.player={x:-4,z:1,yaw:-.95,pitch:.005};freeRoom('已回到工坊 · 按 6 再访拍卖厅');});}
+   return;
+ }
+ if(event.code==='Digit4'&&activeSlot===null&&state.step===18&&state.room==='workshop'){document.body.classList.remove('panorama');openIntegratedMuseum();return;}
+ if(event.code==='Escape'&&id('tour-menu')&&!id('tour-menu').hidden)id('tour-menu').previousElementSibling.click();
+ jumpToStop(event.code);
+ if(event.code==='KeyH'){document.body.classList.toggle('panorama');}
+ if(event.code==='KeyQ'){clarity.click();}
+});
+function jumpToStop(code){
+ const spot={Digit1:[-4,1,-.95,.005],Digit2:[15.6,8.5,2.94,-.15],Digit3:[4.7,12.05,-.055,-.085],Digit5:[0,0,0,-.15]}[code];
+ if(spot&&state.room==='workshop'&&state.step===18&&!state.passage&&!state.waiting){
+   const [x,z,yaw,pitch]=spot;
+   if(courtyardWalkable(x,z)){state.seated=false;state.player={x,z,yaw,pitch};freeRoom('1 梯田 · 2 溪亭 · 3 柴窑'+(activeSlot===null?' · 4 展馆 · 5 迎客石 · 6 拍卖厅':'')+' ｜ H 隐藏界面 · Q 画质 · F 帧率');}
+ }
+}
 const restButton=document.createElement('button');
 restButton.style.cssText='position:fixed;left:50%;top:60%;transform:translateX(-50%);z-index:12;background:#34271eef;color:#ffe6b2;border:1px solid #cba974;padding:10px 18px;border-radius:8px';
-restButton.hidden=true;document.body.append(restButton);
+restButton.id='rest-hint';restButton.hidden=true;document.body.append(restButton);
 function restChoice(){
   if(state.mode!=='game'||state.room!=='workshop'||state.step!==18||!state.walk||state.waiting||dialogOpen()||id('app').inert)return '';
   const {x,z}=state.player;
@@ -4851,15 +5170,22 @@ function restChoice(){
   if(Math.abs(x)<5&&z<-39.3&&z>-43.15)return '客舍 · 留宿至明早';
   return '';
 }
+function standFromTea(){
+ if(!state.seated)return;
+ state.seated=false;
+ if(state.room==='workshop'&&Math.hypot(state.player.x-17.07,state.player.z-8.5)<.65){
+   state.player.x=16.42;state.player.z=8.50;
+ }
+}
 function useLodge(){
   const choice=restChoice();
   if(!choice)return;
   keys.clear();pads.clear();route=[];
-  if(state.seated){state.seated=false;return;}
+  if(state.seated){standFromTea();return;}
   state.excursion=null;
   if(choice==='亭中小坐'){
     const side=1;
-    state.player={x:teaCourt.x+side*1.42,z:teaCourt.z,yaw:.06,pitch:-.08};
+    state.player={x:teaCourt.x+side*1.455,z:teaCourt.z,yaw:3.53,pitch:-.112};
     state.seated=true;return;
   }
   const cover=id('threshold');
@@ -4874,21 +5200,21 @@ function useLodge(){
 restButton.onclick=useLodge;
 function frame(ms) {
   const choice=restChoice();
-  if(state.seated&&choice!=='起身') state.seated=false;
+  if(state.seated&&choice!=='起身') standFromTea();
   if(restButton.hidden===Boolean(choice)) restButton.hidden=!choice;
   if(choice&&restButton.textContent!=='E · '+choice)restButton.textContent='E · '+choice;
-  if(!museumView.hidden) { requestAnimationFrame(frame);return; }
+  if(!meter.hidden&&(!museumView.hidden||!canWalk()))meter.hidden=true;
+  if(!museumView.hidden||document.hidden) {requestAnimationFrame(frame);return;}
+  if(['#tour','#stone'].includes(location.hash)&&state.mode==='intro'&&!window.readyYard&&ms<6500){requestAnimationFrame(frame);return;}
+  if(document.body.classList.contains('panorama')&&(state.mode!=='game'||!state.walk||dialogOpen()))document.body.classList.remove('panorama');
   const walking=state.mode==='game'&&state.walk;
-  if(ms-lastFrame>=(walking?16:29)) {
+  const resting=walking&&state.step===18&&!keys.size&&!pads.size&&!drag&&!state.passage&&!route.length;
+  if(ms-lastFrame>=(resting?29:walking?14:29)) {
     const interval=ms-lastFrame;
     const dt=Math.min(.065,interval/1000);
-    if(walking&&state.room==='workshop'&&interval<110&&canvas.width*canvas.height>1650000){
-      slowYardFrames=interval>24?slowYardFrames+1:Math.max(0,slowYardFrames-1);
-      if(slowYardFrames>35){
-        yardResolution=Math.max(.85,yardResolution-.075);
-        slowYardFrames=0;
-      }
-    } else slowYardFrames=0;
+    if(!meter.hidden&&++framesCount&&ms-measureStart>=1000){
+      meter.textContent=(framesCount*1000/(ms-measureStart)).toFixed(1)+' FPS · '+canvas.width+' × '+canvas.height;framesCount=0;measureStart=ms;
+    }
     time=ms/1000;lastFrame=ms;updateMovement(dt);updateVesselTurn(dt);if(!dialogOpen())updateKiln(dt);renderScene(state,time);
   }
   requestAnimationFrame(frame);

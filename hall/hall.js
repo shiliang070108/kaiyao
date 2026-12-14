@@ -1,11 +1,11 @@
 import * as THREE from './vendor/three.module.js';
 import { mountExhibition, updateCollection, readChapter } from './exhibition.js';
-import { designGallery } from './hall-design.js?v=velvet';
+import { designGallery } from './hall-design.js?v=shanshui4';
 import { mountMasterGallery, placeMasterWorks } from './masters-gallery.js';
-import { buildCraftWing, craftExit, craftPassage, cutCraftOpening, wingBounds } from './craft-wing.js?v=samples';
+import { buildCraftWing, craftExit, craftPassage, cutCraftOpening, wingBounds } from './craft-wing.js?v=shanshui4';
 
 const embedded = window.parent !== window && new URLSearchParams(location.search).has('in-game');
-if (!embedded) location.replace('../Kaiyao-UE-Pilot.html');
+if (!embedded) location.replace('../#tour');
 const tellWorkshop = data => window.parent.postMessage(data, location.origin);
 
 const el = id => document.getElementById(id);
@@ -117,6 +117,21 @@ function applyView() {
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
 }
 
+// Rectangular softbox reflections on glaze, independent of gallery navigation.
+let glazeEnvironment;
+function studioReflection(){
+ const W=512,H=256,data=new Uint16Array(W*H*4);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+   const u=x/W,v=y/H;
+   const strip=(a,b,w,h)=>Math.exp(-Math.pow((u-a)/w,6)-Math.pow((v-b)/h,6));
+   const intensity=.027+.07*v+strip(.11,.62,.014,.148)*1.82+strip(.66,.625,.028,.156)*1.45+strip(.43,.83,.23,.026)*1.8+strip(.85,.56,.008,.15)*1.13;
+   const k=4*(y*W+x);
+   for(const [i,c] of [intensity,intensity*.942,intensity*.835,1].entries())data[k+i]=THREE.DataUtils.toHalfFloat(c);
+ }
+ const tex=new THREE.DataTexture(data,W,H,THREE.RGBAFormat,THREE.HalfFloatType);
+ tex.mapping=THREE.EquirectangularReflectionMapping;tex.needsUpdate=true;
+ return tex;
+}
 function material(section, override, name) {
   const definition = override ?? section;
   const materialName = definition.material ?? '';
@@ -141,11 +156,17 @@ function material(section, override, name) {
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.flipY = false;
     texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
-    appearance = new THREE.MeshStandardMaterial({ map: texture, roughness: .45, side: THREE.DoubleSide });
+    appearance = new THREE.MeshStandardMaterial({ map: texture, roughness: exhibit ? .29 : .61, side: THREE.DoubleSide });
   } else {
-    appearance = new THREE.MeshStandardMaterial({ color, roughness: exhibit ? .42 : .84, side: THREE.DoubleSide });
+    appearance = new THREE.MeshStandardMaterial({ color, roughness: exhibit ? .31 : .84, side: THREE.DoubleSide });
   }
-  appearance.name = materialName;
+  if(exhibit){
+    glazeEnvironment??=studioReflection();
+    appearance.envMap=glazeEnvironment;appearance.envMapIntensity=.53;
+    appearance.roughness=.235;
+  }
+  if(glass){appearance.opacity=.045;appearance.side=THREE.FrontSide;}
+  appearance.vertexColors=true;appearance.name = materialName;
   materialCache.set(key, appearance);
   return appearance;
 }
@@ -155,7 +176,7 @@ function glassFrame(section, override) {
 }
 
 async function loadGeometry(name, meta) {
-  const response = await fetch(sourceUrl('meshes', Object.keys(level.meshes).indexOf(name) + '.dat'));
+  const response = await fetch(sourceUrl('meshes', Object.keys(level.meshes).indexOf(name) + '.dat') + '?v=shanshui4');
   if (!response.ok) throw new Error('模型读取失败 · ' + name);
   const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
   const data = await new Response(stream).arrayBuffer();
@@ -164,6 +185,10 @@ async function loadGeometry(name, meta) {
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(data, 0, vertices * 3), 3));
   geometry.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(data, vertices * 12, vertices * 3), 3));
   geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(data, vertices * 24, vertices * 2), 2));
+  const ao=new Uint8Array(data,vertices*32+indices*4,vertices);
+  const colors=new Uint8Array(vertices*3);
+  for(let i=0;i<vertices;i++){const v=ao[i];colors[3*i]=v;colors[3*i+1]=v;colors[3*i+2]=v;}
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3,true));
   geometry.setIndex(new THREE.BufferAttribute(new Uint32Array(data, vertices * 32, indices), 1));
   sections.forEach(({ start, count }, section) => geometry.addGroup(start, count, section));
   geometry.boundingBox = new THREE.Box3(new THREE.Vector3(...bounds.min), new THREE.Vector3(...bounds.max));
@@ -181,6 +206,18 @@ function setupInspectionLights() {
   inspection.add(key, rim);
 }
 
+let contactMap;
+function baseShadow(x,y,z,rx,rz){
+  if(!contactMap){
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=128;
+    const ctx=canvas.getContext('2d'),grad=ctx.createRadialGradient(64,64,1,64,64,64);
+    grad.addColorStop(0,'#130a04d9');grad.addColorStop(.43,'#170d0784');grad.addColorStop(.72,'#140c0524');grad.addColorStop(1,'#10090000');
+    ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);
+    contactMap=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(canvas),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+  }
+  const shade=new THREE.Mesh(new THREE.PlaneGeometry(rx,rz),contactMap);
+  shade.rotation.x=-Math.PI/2;shade.position.set(x,y,z);scene.add(shade);
+}
 function placeObject(geometry, item) {
   const meta = level.meshes[item.mesh];
   const mesh = new THREE.Mesh(geometry, meta.sections.map((section, i) => material(section, item.overrides[i], item.mesh)));
@@ -191,6 +228,8 @@ function placeObject(geometry, item) {
   const bounds = geometry.boundingBox.clone().applyMatrix4(mesh.matrix);
   const exhibit = matches(mesh.name, 'XP');
   if (exhibit) {
+    const center=bounds.getCenter(new THREE.Vector3()),size=bounds.getSize(new THREE.Vector3());
+    if(size.x<.75&&size.z<.75)baseShadow(center.x,bounds.min.y+.0015,center.z,size.x*1.36,size.z*1.36);
     mesh.userData.focusLabel = '参考器物 ' + mesh.name.slice(-4);
     mesh.userData.focusBounds = bounds.clone().expandByScalar(.055);
     exhibitList.push(mesh);
@@ -498,14 +537,14 @@ function resize() {
 
 async function start() {
   renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2, 2560/Math.max(1,stage.clientWidth)));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
+  renderer.toneMappingExposure = 1.095;
   stage.prepend(renderer.domElement);
   resize();
   window.addEventListener('resize', resize);
   scene.background = new THREE.Color('#251c19');
-  level = await fetch('./level.json').then(response => {
+  level = await fetch('./level.json?v=shanshui4').then(response => {
     if (!response.ok) throw new Error('请从开窑本地试玩入口打开');
     return response.json();
   });
@@ -536,8 +575,14 @@ async function start() {
   chooseStop(0);
   bindControls();
   let previous = 0;
-  let nextSelection = 0;
+  let nextSelection = 0,lastDraw=0,previousPose='';
   renderer.setAnimationLoop(time => {
+    if(document.hidden||window.frameElement?.hidden)return;
+    const motion=keys.size||exitOpened&&exitAmount<1||!exitOpened&&exitAmount>0;
+    const pose=[camera.position.x,camera.position.z,yaw,pitch,orbitYaw,orbitPitch,zoom,!!inspected,stage.clientWidth,stage.clientHeight,exitAmount].join(',');
+    if(!motion&&pose===previousPose&&time-lastDraw<300)return;
+    previousPose=pose;
+    lastDraw=time;
     const dt = Math.min(.045, (time - previous) / 1000);
     previous = time;
     if (inspected) {
@@ -573,6 +618,7 @@ if (embedded) {
     if (!stops.children.length) return;
     const {x}=camera.position;
     const portal=(craftPassage.from+craftPassage.to)*.5;
+    if(activeSlot==null){tellWorkshop({type:'museum-exit'});return;}
     exitRoute=x>=wingBounds.left?[]:[[9.58,portal]];
     if(x<7.25&&Math.abs(camera.position.z-portal)>.42) exitRoute.unshift([3.84,portal]);
     exitRoute.push([exitX,exitZ+.64]);

@@ -206,6 +206,29 @@ function trackHead(scene,origin,target) {
 
 export function designGallery(scene) {
   wallLining(scene);
+  const contour=new THREE.MeshStandardMaterial({color:'#c59a59',roughness:.31,metalness:.44});
+  const insert=new THREE.MeshStandardMaterial({color:'#362520',roughness:.54});
+  const edgeLight=new THREE.MeshBasicMaterial({color:'#f3ce9d',toneMapped:false});
+  for(const [x,z] of [[2.786566,.587286],[5.142375,-3.610647]]){
+    for(const side of [-1,1]){
+      for(const end of [-1,1]){
+        box(scene,.014,1.288,.014,contour,x+side*.306,1.551,z+end*.994);
+        box(scene,.033,.052,.035,brassLine,x+side*.303,.941,z+end*.985);
+      }
+      for(const y of [.171,.836,.874,2.188]){
+        box(scene,.017,.012,2.014,contour,x+side*.307,y,z);
+        box(scene,.616,.012,.017,contour,x,y,z+side*1.003);
+      }
+      box(scene,.036,.074,2.026,insert,x+side*.31,2.223,z);
+      box(scene,.024,.011,1.91,edgeLight,x+side*.261,2.174,z);
+      box(scene,.621,.069,.038,insert,x,2.219,z+side*.991);
+    }
+    for(const offset of [-.619,0,.619]){
+      const trim=new THREE.Mesh(new THREE.RingGeometry(.124,.128,56),contour);
+      trim.position.set(x,offset===0?.936:.899,z+offset);
+      trim.rotation.x=-Math.PI/2;scene.add(trim);
+    }
+  }
   const wingWalls=masterWing(scene);
   for(const z of [-7.0,-4.28,-1.91,1.53,4.2]) {
     if(Math.abs(z+1.81)>2.0) carvedRoundel(scene,7.35,2.69,z,1);
@@ -217,7 +240,7 @@ export function designGallery(scene) {
   rug(scene,-4.16,-1.28,6.47,1.69,'#53312d');
   rug(scene,-4.16,3.25,6.16,1.36,'#543029');
 
-  scene.add(new THREE.HemisphereLight('#fff2df','#a18b7a',.82));
+  scene.add(new THREE.HemisphereLight('#fffbf0','#b5937a',.91));
   const lighting=[
     [[3.84,3.39,-6.1],[3.84,1.84,-8.55],66,46],
     [[3.84,3.39,-3.0],[3.84,.04,-3.05],55,41],
@@ -244,7 +267,7 @@ export function designGallery(scene) {
   ];
   for(const [position,target,intensity,angle] of lighting) {
     trackHead(scene,position,target);
-    const lamp=new THREE.SpotLight('#ffdfb1',intensity,8,THREE.MathUtils.degToRad(angle),.68,2);
+    const lamp=new THREE.SpotLight(target[1]>1&&target[1]<1.6?'#fff0da':'#ffdfb1',intensity*.94,8,THREE.MathUtils.degToRad(angle),.68,2);
     lamp.position.fromArray(position);
     lamp.target.position.fromArray(target);
     scene.add(lamp,lamp.target);

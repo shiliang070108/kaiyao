@@ -32,9 +32,9 @@ const topics=[
 
 // Preserve the UVs and the existing wall around the opening.
 export function cutCraftOpening(geometry,matrix) {
-  const attributes=['position','normal','uv'].map(name=>geometry.getAttribute(name));
+  const attributes=['position','normal','uv','color'].map(name=>geometry.getAttribute(name));
   const position=new THREE.Vector3();
-  const kept=[[],[],[]];
+  const kept=[[],[],[],[]];
   function split(vertices, axis, sort, limit) {
     const side=p=>sort*(p.world[axis]-limit);
     const result=[];
@@ -69,7 +69,7 @@ export function cutCraftOpening(geometry,matrix) {
     emit(split(span,1,1,ceiling));
   }
   const result=new THREE.BufferGeometry();
-  ['position','normal','uv'].forEach((name,j)=>result.setAttribute(name,new THREE.Float32BufferAttribute(kept[j],attributes[j].itemSize)));
+  ['position','normal','uv','color'].forEach((name,j)=>result.setAttribute(name,new THREE.Float32BufferAttribute(j===3?kept[j].map(v=>v/255):kept[j],attributes[j].itemSize)));
   result.addGroup(0,result.attributes.position.count,0);
   result.computeBoundingBox();
   return result;
