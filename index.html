@@ -741,6 +741,45 @@ async function createDepthRenderer() {
       varying vec4 vColor;
       varying ${uvPrecision} vec3 vMaterial;
       varying ${uvPrecision} vec3 vWorld;
+      uniform vec4 uGlaze;
+      uniform vec4 uFiring;
+      vec2 kilnHash(vec2 p,float period){
+        p.x=mod(p.x,period);
+        vec3 h=fract((p.xyx+uGlaze.w)*vec3(.1031,.11369,.13787));
+        h+=dot(h,h.yzx+19.19);
+        return fract((h.xx+h.yz)*h.zy);
+      }
+      // Periodic cells across the lathe seam. The two closest sites define a fissure.
+      vec3 fireSurface(vec2 uv,vec3 base,float ink){
+        float a=uv.x*6.2831853;
+        float v=uv.y;
+        float seed=uGlaze.w;
+        float flow=sin(a*5.+seed+sin(v*21.+seed))*.58+sin(a*11.-v*13.+seed)*.27+sin(a*23.+v*27.)*.15;
+        float pool=exp(-abs(v-.22-.012*flow)*48.)+.85*smoothstep(.88,.99,v);
+        float edge=exp(-abs(v-.566)*85.);
+        vec2 p=uv*vec2(39.,21.)+vec2(.23*flow,.12*sin(a*17.+v*38.));
+        vec2 cell=floor(p),local=fract(p);
+        vec2 dist=vec2(8.);
+        for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+          vec2 offset=vec2(float(i),float(j));
+          vec2 d=offset+.08+.84*kilnHash(cell+offset,39.)-local;
+          float f=dot(d,d);
+          dist=vec2(min(dist.x,f),min(dist.y,max(dist.x,f)));
+        }
+        float line=(1.-smoothstep(.007,.072,dist.y-dist.x))*(.54+.42*flow);
+        vec2 q=uv*vec2(96.,50.);
+        vec2 b=kilnHash(floor(q),96.);
+        vec2 delta=fract(q)-(.2+.6*b);
+        float bubble=(1.-smoothstep(.045,.15,length(delta)))*step(.78,b.x);
+        float kiln=flow*uFiring.x;
+        base*=1.+kiln*.105-.20*pool+.10*edge;
+        base+=vec3(.055,.012,-.04)*kiln;
+        vec3 pigment=uFiring.y>.5?base*.59:(uGlaze.r<.36?vec3(.69,.46,.24):vec3(.235,.135,.079));
+        base=mix(base,pigment,ink*.90);
+        base*=1.-line*.33*uFiring.z;
+        base+=bubble*(.16-.36*smoothstep(-.055,.045,delta.y));
+        return base;
+      }
       uniform sampler2D uRelief; uniform sampler2D uPeaks; uniform sampler2D uBakedSun; uniform sampler2D uStone;
       uniform sampler2D uWood;
       uniform sampler2D uShade;
@@ -773,6 +812,34 @@ async function createDepthRenderer() {
         vec3 tint=vColor.rgb;
         float surface=floor(vMaterial.z+.5);
         float opacity=vColor.a;
+        // Result display: interpolate world normals, keeping the glaze palette and decoration.
+        if(surface==300.){
+          vec3 n=normalize(vec3(vMaterial.xy,(vMaterial.z-300.)*2.5));
+          vec3 eye=normalize(uCamera-vWorld);
+          vec3 r=reflect(-eye,n);
+          vec2 uv=vColor.rg;
+          float ink=texture2D(uSourceAtlas,vec2(uv.x+.5/256.,(uv.y*159.+.5)/160.)).a;
+          tint=fireSurface(uv,mix(uGlaze.rgb,vec3(.878,.91,.839),vColor.b),ink);
+          float g=vColor.a*(1.-ink*.14);
+          float key=max(dot(n,normalize(vec3(-.65,.87,-.52))),0.);
+          float bounce=max(dot(n,normalize(vec3(.8,.42,.35))),0.);
+          vec3 body=tint*(vec3(.48,.52,.53)+vec3(.61,.57,.51)*key+vec3(.18,.17,.14)*bounce);
+          float fres=pow(1.-clamp(dot(n,eye),0.,1.),3.);
+          vec3 d=r-normalize(vec3(-.64,.56,-.62));
+          float strip=exp(-dot(d*d,vec3(68.,6.,22.)));
+          vec3 e=r-normalize(vec3(.82,.36,-.43));
+          float fill=exp(-dot(e*e,vec3(100.,4.,35.)));
+          float sky=smoothstep(.68,1.,r.y);
+          vec3 light=vec3(1.,.94,.80)*(strip*.62+sky*.21)+vec3(.75,.9,1.)*(fill*.36+fres*.42);
+          gl_FragColor=vec4(body+(1.-body)*light*(.24+g),1.);
+          return;
+        }
+        if(surface==310.){
+          float radius=length(vMaterial.xy);
+          float ao=.73*exp(-radius*radius*7.)+.25*exp(-radius*radius*2.);
+          gl_FragColor=vec4(mix(tint,vec3(.81,.66,.39),smoothstep(1.014,1.023,radius))*(1.-ao),1.);
+          return;
+        }
         if(surface< -90.){
           vec3 r=normalize(vWorld);
           float u=fract(.5+atan(r.x,r.z)/6.2831853);
@@ -1263,6 +1330,27 @@ async function createDepthRenderer() {
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   surfaceTextures.push({texture:shadeMap,location:gl.getUniformLocation(program,'uShade')});
+  // Share the courtyard atlas unit only during the isolated result pass.
+  const firedInk=gl.createTexture();
+  const glazeLoc=gl.getUniformLocation(program,'uGlaze'),fireLoc=gl.getUniformLocation(program,'uFiring');
+  let uploadedMask=null;
+  function bindFiredInk(shape){
+    const finish=firedFinish(shape), pattern=shape.pattern;
+    gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,firedInk);
+    if(uploadedMask!==pattern.mask){
+      const pixels=new Uint8Array(256*256*4);
+      for(let k=0;k<256*256;k++){
+        pixels[k*4+3]=pattern.mask[Math.floor((k>>8)*160/256)*256+(k&255)];
+      }
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,256,256,0,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      uploadedMask=pattern.mask;
+    }
+    const seed=shape.seed??(shape.radii.reduce((sum,r,i)=>sum+r*(i+1),shape.height)%6.28);
+    gl.uniform4f(glazeLoc,...finish.color.map(c=>c/255),seed*9.73);
+    gl.uniform4f(fireLoc,clamp(finish.variation,.28,1.45),pattern.strokes.every(s=>s.carved)?1:0,clamp((shape.layer??1)*.85,.4,1.2),0);
+  }
   const atlas=gl.createTexture();
   gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,atlas);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,255,255,255]));
@@ -1754,8 +1842,11 @@ async function createDepthRenderer() {
       for(let i=1;i<local.length-1;i++) for(const p of [local[0],local[i],local[i+1]]) {
         vertices[offset]=p[0];vertices[offset+1]=p[1];vertices[offset+2]=p[2];
         vertices[offset+3]=shade[0]/255;vertices[offset+4]=shade[1]/255;vertices[offset+5]=shade[2]/255;
-        vertices[offset+6]=opacity;
-        vertices[offset+7]=p[3]??0;vertices[offset+8]=p[4]??0;vertices[offset+9]=material??0;
+        if(material===300){
+          vertices[offset+3]=p[7];vertices[offset+4]=p[8];vertices[offset+5]=p[9];
+        }
+        vertices[offset+6]=material===300?p[6]:opacity;
+        vertices[offset+7]=p[3]??0;vertices[offset+8]=p[4]??0;vertices[offset+9]=material===300?300+p[5]*.4:(material??0);
         offset+=10;
       }
       if(opacity===1) transparentStart=offset/10;
@@ -1784,7 +1875,11 @@ async function createDepthRenderer() {
     gl.vertexAttribPointer(place,3,gl.FLOAT,false,40,0);
     gl.vertexAttribPointer(color,4,gl.FLOAT,false,40,12);
     gl.vertexAttribPointer(materialPlace,3,gl.FLOAT,false,40,28);
+    if(state.mode==='result')bindFiredInk(state.shape);
     gl.drawArrays(gl.TRIANGLES,0,transparentStart);
+    if(state.mode==='result') {
+      gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,atlas);
+    } else uploadedMask=null;
     if(state.mode==='game'&&state.room==='workshop'){sky();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.vertexAttribPointer(place,3,gl.FLOAT,false,40,0);}
     if(state.mode==='game'&&state.room==='workshop'&&workshopMeshes.has('landscapeWater')){
       gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
@@ -2109,7 +2204,7 @@ function projectFace(points,color,gloss,texture,opacity,normal,material,uv) {
   if(clipped.length<3) return;
   const clipX=width/(2*focus), clipY=height/(2*focus);
   if(clipped.every(p=>p[0]<-p[2]*clipX)||clipped.every(p=>p[0]>p[2]*clipX)||clipped.every(p=>p[1]<-p[2]*clipY)||clipped.every(p=>p[1]>p[2]*clipY)) return;
-  const shade=litFace(points,color,gloss,texture,normal,toward);
+  const shade=material===300?color.map(c=>clamp(c+texture*.68,0,255)):litFace(points,color,gloss,texture,normal,toward);
   faces.push({local:clipped,depth:clipped.reduce((sum,p)=>sum+p[2],0)/clipped.length,shade,opacity,material});
   return true;
 }
@@ -2158,7 +2253,8 @@ function lathe(origin,profile,color,{angle=0,tilt=0,segments=42,gloss=0,pattern,
   const carving=pattern?.strokes?.length&&pattern.strokes.every(s=>s.carved);
   const embossed=pattern?.reliefs?.length;
   if(embossed)segments=Math.max(segments,84);
-  const detail=embossed?4:(photoMaterial&&segments>32)||pattern?.strokes.length||pickable||cutaway?3:1;
+  const studio=!!(drawDepth&&finish&&state.mode==='result');
+  const detail=embossed?4:studio?2:(photoMaterial&&segments>32)||pattern?.strokes.length||pickable||cutaway?3:1;
   const sections=profile.flatMap((a,index)=>{
     const b=profile[index+1];
     if(!b) return [a];
@@ -2178,6 +2274,11 @@ function lathe(origin,profile,color,{angle=0,tilt=0,segments=42,gloss=0,pattern,
     const a=i*TAU/segments;
     return add(origin,rotate(bowlPoint(radius*widthScale+(carving?.009*rim*colorAt(pattern,i/segments,row/(sections.length-1)):0)+(embossed?rim*reliefHeight(pattern.reliefs,i/segments,row/(sections.length-1)):0),y,a,rim,notches),angle,tilt));
   }));
+  const normals=studio?rings.map((row,j)=>row.map((p,i)=>{
+    const tangent=sub(row[(i+1)%segments],row[(i+segments-1)%segments]);
+    const along=sub(rings[Math.min(j+1,rings.length-1)][i],rings[Math.max(j-1,0)][i]);
+    return Math.hypot(...tangent)<1e-7?[0,j?1:-1,0]:unit(cross(along,tangent));
+  })):null;
   for(let j=0;j<rings.length-1;j++) for(let i=0;i<segments;i++) {
     const next=(i+1)%segments;
     if(cutaway&&Math.sin((i+.5)*TAU/segments)<0) continue;
@@ -2196,7 +2297,20 @@ function lathe(origin,profile,color,{angle=0,tilt=0,segments=42,gloss=0,pattern,
     const furnace=bare?1:(finish?.variation??1);
     const grain=gloss ? 1.8*Math.sin(i*7.19+j*6.52)+furnace*(5*Math.sin(u*TAU*4+ring*.35)+4*Math.cos(u*TAU*7-ring*.25)) : 1.4*Math.sin(i*37+j*7);
     const corners=[rings[j][i],rings[j+1][i],rings[j+1][next],rings[j][next]];
-    if(polygon(corners,base,bare?0:Math.max(gloss,wetness*.23)*(1-.42*pigment),grain,1,material)&&pickable&&ring>=4) {
+    if(studio&&!bare){
+      const uv=[normals[j][i],normals[j+1][i],normals[j+1][next],normals[j][next]].map((n,k)=>{
+        const su=(i+(k>=2?1:0))/segments,sv=(j+(k===1||k===2?1:0))/(rings.length-1);
+        const mist=finish.mist?cloudGlaze([0,0,0],su,sv,finish.mist)[0]/224:0;
+        return [...n,gloss,su,sv,mist];
+      });
+      polygon(corners,base,gloss,grain,1,300,uv);
+      continue;
+    }
+    if(material===310&&j===2){
+      polygon(corners,base,0,0,1,310,corners.map(p=>[p[0]-origin[0],p[2]-origin[2]]));
+      continue;
+    }
+    if(polygon(corners,base,bare?0:Math.max(gloss,wetness*.23)*(1-.42*pigment),grain,1,material===310?0:material)&&pickable&&ring>=4) {
       const local=corners.map(vertex);
       if(local.every(([, ,z])=>z>.18)) {
         const v0=j/(rings.length-1),v1=(j+1)/(rings.length-1),u1=(i+1)/segments;
@@ -3723,13 +3837,13 @@ function renderScene(state,time) {
     const y=intro?(mobile?.23:-.40):(mobile?.39:.07);
     const origin=[x,y,0];
     cylinder([x,y-.33,0],1.02,.29,[53,67,54],56);
-    cylinder([x,y-.055,0],1.04,.05,[116,105,74],56);
+    lathe([x,y-.055,0],[[0,0],[1.04,0],[1.04,.05],[0,.05]],[116,105,74],{segments:96,material:intro?0:310});
     const angles=state.display;
     const angle=angles.manual ? angles.yaw : intro?time*.40:Math.min(TAU,(time-state.finishedAt)*.72);
     const tilt=angles.manual ? angles.tilt : intro?Math.sin(time*.70)*.21:Math.sin(angle)*.13;
     if(intro) sculptedJar(origin,angle,tilt);
     else {
-      const pts=playerProfile(state.shape), modelScale=1.25;
+      const pts=playerProfile(state.shape), modelScale=Math.min(1.48,.94/Math.max(...state.shape.radii),1.12/state.shape.height);
       const finish=firedFinish(state.shape);
       lathe(origin,pts.map(p=>scale(p,modelScale)),finish.color,{
         angle,tilt,segments:120,gloss:finish.shine,finish,pattern:state.shape.pattern,stamp:state.shape.stamp,
@@ -5156,10 +5270,10 @@ function saveCard() {
   const card=document.createElement('canvas');card.width=1100;card.height=875;
   const ink=card.getContext('2d');
   const original=state.display;
-  state.display={manual:true,yaw:.3,tilt:.16};
+  state.display={manual:true,yaw:.3,tilt:-.24};
   renderScene(state,time);
-  const sampleX=canvas.width*(canvas.clientWidth<=650?.53:.69), sampleY=canvas.height*(canvas.clientWidth<=650?.46:.55);
-  const span=Math.min(canvas.width,canvas.height)*.66;
+  const sampleX=canvas.width*.5+focus*(canvas.clientWidth<=650?.12:.83)/3.8, sampleY=canvas.height*(canvas.clientWidth<=650?.46:.55);
+  const span=Math.min(canvas.width,canvas.height)*.72;
   ink.fillStyle='#e6d9bc';ink.fillRect(0,0,1100,875);ink.fillStyle='#273329';ink.fillRect(28,28,1044,819);
   const preview=ink.createRadialGradient(526,279,16,550,331,420);
   preview.addColorStop(0,'#525843');preview.addColorStop(1,'#171e16');
@@ -5168,8 +5282,8 @@ function saveCard() {
   ink.drawImage(sceneImage,clamp(sampleX-span/2,0,canvas.width-span),clamp(sampleY-span/2,0,canvas.height-span),span,span,257,38,586,586);
   ink.fillStyle='#eadcbb';ink.textAlign='center';ink.font='24px Microsoft YaHei, sans-serif';ink.fillText('开窑 · 婺州窑制盏工坊',550,663);
   ink.font='bold 41px Microsoft YaHei, sans-serif';ink.fillText(cupName(),550,739,970);
-  ink.font='18px Microsoft YaHei, sans-serif';ink.fillText(state.shape.stamp?`${state.shape.stamp}纹底款 · 数字工艺体验`:'数字工艺体验',550,798);
-  ink.font='17px Microsoft YaHei';ink.fillText((state.shape.review||reviewLine(state.shape)).replace(/\s+/g,' ').slice(0,54),550,837,938);
+  ink.font='18px Microsoft YaHei, sans-serif';ink.fillText(state.shape.stamp?`${state.shape.stamp}纹底款 · 数字工艺体验`:'数字工艺体验',550,783);
+  ink.font='17px Microsoft YaHei';ink.fillText((state.shape.review||reviewLine(state.shape)).replace(/\s+/g,' ').slice(0,54),550,820,938);
   state.display=original;
   card.toBlob(blob=>{
     if(!blob) {id('notice').textContent='作品卡生成失败，请重试。';return;}
