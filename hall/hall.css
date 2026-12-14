@@ -38,3 +38,18 @@ dialog p { margin: .35rem 0; line-height: 1.65; color: #f4e9d7; }
 #focus { position: absolute; inset: calc(50% + 25px) auto auto 50%; transform: translateX(-50%); white-space: nowrap; }
 #focus.reading { inset: auto auto max(92px,12vh) 50%; }
 @media (max-width: 640px) { header, footer { padding-inline: 12px; } footer span:first-child { display: none; } nav { bottom: 50px; gap: .2rem; } nav button { min-height: 34px; padding-inline: .4rem; } }
+
+#chapter{width:min(660px,94vw);padding:clamp(15px,3vw,32px);background:linear-gradient(145deg,#273b33,#162420 72%);border-color:#ac9061}
+#chapter h2{color:#ffe3af;margin:1.35rem 0 .7rem;font-size:clamp(21px,2.5vw,29px)}
+#chapter h3{color:#dfbb7d;font-size:16px;margin:1.2em 0 .35em}
+#chapter p{line-height:1.9;font-size:15px;color:#e5e2d7;text-align:justify}
+#chapter form{position:sticky;top:0;float:right;z-index:2}
+#chapter form button{background:#283931}
+#chapter .chapter-tabs{margin:0 0 1.2em;max-width:77%}
+#chapter .chapter-sources{border-top:1px solid #cfad7540;padding-top:1em}
+#chapter a{color:#dbbd8b;font-size:13px;line-height:1.7}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.compare figure{margin:0}.compare img{width:100%;height:min(33vh,280px);object-fit:contain;background:#0a1210}
+.compare figcaption{text-align:center;color:#ddbd88;font-size:13px}
+#learn{color:#fae1af;border-color:#daba7b;background:#2d463a}
+@media(max-width:760px){header{display:block;padding-top:12px}.actions{justify-content:flex-start;margin-top:8px;gap:4px}.actions button{font-size:12px;min-height:31px;padding:5px 7px}#chapter .chapter-tabs{max-width:68%}#chapter form button,#chapter .chapter-tabs button{font-size:12px;padding:5px 7px}}

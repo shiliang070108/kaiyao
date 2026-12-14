@@ -8,6 +8,33 @@ const source = {
   workshop: { label: '温州博物馆 · 金华地区制瓷工艺长廊', url: 'https://www.wzmuseum.cn/Art/Art_18/Art_18_13606.aspx' },
 };
 
+// Keep the short wall cards legible from the aisle. Full readings open on demand.
+const jarSource={label:'上海博物馆 · 婺州窑青釉堆塑人物罐',url:'https://www.shanghaimuseum.net/mu/frontend/pg/article/id/P00005728'};
+export const readings=[
+ {tag:'金华窑火',title:'金华的泥，为什么叫婺州窑？',references:[source.craft,source.kilnHistory],paragraphs:[
+ ['从一座城读懂一个窑系','金华古称婺州。沿着这个地名找窑址，视野会从今天的金华延伸至衢州一带。不同地方的窑工利用当地原料，在世代烧造中逐渐形成相近的选土、装饰和用釉习惯。这一带的窑场与产品，合起来才有了“婺州窑”这个名字。'],
+ ['东汉至六朝 · 从胎上看变化','东汉已有婺州窑青瓷。到了六朝，工匠对胎、釉和装饰的处理日渐成熟。西晋时期，工匠已经会在胎面点染褐彩，再在上面施釉。试着想象，釉层下的一点褐色，入窑前就已落在泥胎上。'],
+ ['唐宋至元 · 窑场与人家','唐宋时期窑业兴盛，产品也销往海外。元代起，窑系逐渐收缩。看展时，不妨留意最平常的碗、盏和壶。从口沿、器腹到圈足，都能找到工匠对盛放、端取和摆放的考虑。'],
+ ['今天的婺城 · 谁在传承','2014 年，浙江省金华市婺城区申报的婺州窑陶瓷烧制技艺列入第四批国家级非物质文化遗产代表性项目名录，编号 Ⅷ-214。传承人掌握的，还有辨泥、修坯和判断火候时难以写尽的经验。']
+ ]},
+ {tag:'从泥到瓷',title:'一把红泥，怎样变成茶盏？',references:[source.craft,source.workshop],paragraphs:[
+ ['在轮盘前 · 先看泥','婺州窑使用当地的粉砂岩红色黏土。制瓷从配料就开始了。回工坊试试把泥团扶正再开孔，观察泥团偏心时口沿怎样摆动，想一想为什么提壁前要先找准中心。'],
+ ['在修坯台 · 翻过来看','拉坯决定了器物的大致轮廓。坯体稍干后，利坯能修整外壁与底足。看一只盏时，可以先沿着口沿看一圈，再顺着器腹看向圈足。轮廓由宽变窄的那一道弧线，是两道工序一起完成的。'],
+ ['在装饰台 · 选择先后','想在釉下留下褐色斑纹，就要先点绘再施釉。想做出人物和禽兽的起伏，则要把泥塑贴到器身上。看看开屏人物罐的侧影，试着找出哪些凸起是后来贴上去的。'],
+ ['在窑边 · 对照开窑前后','入窑后，泥胎和釉在高温中发生变化。出窑时先看釉色，再看器形是否保持。游戏把窑火变化压缩成一次体验，真实烧成还受原料配方、窑内气氛和器物摆放等条件影响。']
+ ]},
+ {tag:'辨胎识釉',title:'看青瓷，先找三处细节',references:[source.craft],paragraphs:[
+ ['看足底 · 露胎与化妆土','从施釉的器壁移向露胎处，看看两处颜色有何不同。深色泥胎上有时会先敷一层浅色泥浆，称为化妆土。它能遮盖部分胎色，让釉面有较浅的底色。'],
+ ['看器腹 · 彩斑与堆塑','把视线移到器腹。釉下褐彩从釉层下透出来，表面仍可保持平滑。堆塑则会凸出器身。缓缓转动一件堆塑器，人物和动物会轮流遮住彼此，投影也随之变化。'],
+ ['看光落下的地方 · 乳浊釉','有些釉让人容易看清胎色，有些釉会让光散开，呈现柔和的乳浊感。比较釉层较薄的口沿和容易积釉的转折处，试着分辨深浅和通透程度。只凭一种颜色，还不能判断窑口。']
+ ]},
+ {tag:'开屏人物罐',title:'转一圈，读一件堆塑人物罐',image:true,references:[jarSource,source.craft],paragraphs:[
+ ['三国（吴）· 上海博物馆藏','先从正面向下看。顶端的大人面最先抓住视线，周围的小罐却各有自己的口沿和鼓腹。再往下，一排小人沿着罐肩展开。你能找到手里拿着东西的人物吗？'],
+ ['转到背面 · 再看一圈','绕到背后，人面的轮廓退到一旁。小罐之间能看到禽鸟，肩上还能看到横向排列的走兽。工匠把装饰安在不同高度，只有转动器物，才能把这些细节联系起来。'],
+ ['关于复原','图中两张是实物对照照片。开屏模型按照片能看到的轮廓和层次制作，遮挡处的形状、釉色和小像细节均有推定。展厅中的互动器物和玩家作品也仅用于体验。']
+ ]}
+];
+
 const chapters = [
   {
     title: '婺州窑的来路', tag: '历史',
@@ -181,7 +208,7 @@ export function mountExhibition(scene) {
       wallContent(ctx, width, height, chapter);
     });
     scene.add(signMesh);
-    return { mesh: signMesh, chapter };
+    return { mesh: signMesh, chapter: readings[index] };
   });
 
   const cases = Array.from({ length: 12 }, (_, index) => {
@@ -312,20 +339,27 @@ export function readChapter(dialog, chapter) {
   const articles = dialog.querySelector('.chapter-body');
   const links = dialog.querySelector('.chapter-sources');
   const tabs = dialog.querySelector('.chapter-tabs');
-  if (!tabs.children.length) {
-    for (const topic of chapters) {
-      const button = document.createElement('button');
-      button.textContent = topic.tag;
-      button.addEventListener('click', () => readChapter(dialog, topic));
-      tabs.append(button);
-    }
-  }
-  for (const [index, button] of Array.from(tabs.children).entries()) {
-    button.setAttribute('aria-pressed', String(chapters[index] === chapter));
+  const topics=readings.includes(chapter)?readings:[...readings,chapter];
+  tabs.replaceChildren();
+  for(const topic of topics){
+    const button=document.createElement('button');
+    button.textContent=topic.tag||topic.title;
+    button.setAttribute('aria-pressed',String(topic===chapter));
+    button.onclick=()=>readChapter(dialog,topic);
+    tabs.append(button);
   }
   heading.textContent = chapter.title;
   articles.replaceChildren();
   links.replaceChildren();
+  if(chapter.image){
+    const figures=document.createElement('div');figures.className='compare';
+    for(const [i,label] of ['正面 · 人物','背面 · 禽兽'].entries()){
+      const figure=document.createElement('figure'),image=new Image(),caption=document.createElement('figcaption');
+      image.src='../porcelain/reference-'+i+'.jpg';image.alt='青釉堆塑人物罐'+label;
+      caption.textContent=label;figure.append(image,caption);figures.append(figure);
+    }
+    articles.append(figures);
+  }
   for (const [label, text] of chapter.paragraphs) {
     const title = document.createElement('h3');
     const body = document.createElement('p');
@@ -342,4 +376,5 @@ export function readChapter(dialog, chapter) {
     links.append(link);
   }
   if (!dialog.open) dialog.showModal();
+  dialog.scrollTop=0;
 }

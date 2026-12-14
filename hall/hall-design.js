@@ -1,10 +1,11 @@
+import {renderRug,finish} from './surfaces.js?v=garden6';
 import * as THREE from './vendor/three.module.js';
-import {sign} from './exhibition.js';
+import {sign} from './exhibition.js?v=garden6';
 
 const brass = new THREE.MeshStandardMaterial({color:'#b19357',metalness:.63,roughness:.30});
-const darkOak = new THREE.MeshStandardMaterial({color:'#3c2520',roughness:.74});
-const redOak = new THREE.MeshStandardMaterial({color:'#603b2c',roughness:.74});
-const eggshell = new THREE.MeshStandardMaterial({color:'#7a6150',roughness:.92});
+const darkOak = finish('elm','#986f63',.63);
+const redOak = finish('elm','#d8b09b',.61);
+const eggshell = finish('lime','#aa967f');
 const brassLine = new THREE.MeshStandardMaterial({color:'#987745',metalness:.28,roughness:.53});
 const fixture = new THREE.MeshStandardMaterial({color:'#292321',metalness:.64,roughness:.48});
 const bulb = new THREE.MeshBasicMaterial({color:'#f1c585',toneMapped:false});
@@ -33,62 +34,7 @@ function petals(ctx,x,y,r,count,aspect) {
   ctx.restore();
 }
 
-function rugTexture(field,width,depth) {
-  const canvas=document.createElement('canvas');
-  const density=165;
-  canvas.width=Math.round(width*density);
-  canvas.height=Math.round(depth*density);
-  const ctx=canvas.getContext('2d');
-  const w=canvas.width,h=canvas.height;
-  const hem=Math.max(11,Math.min(w,h)*.045);
-  ctx.fillStyle='#281a1a';ctx.fillRect(0,0,w,h);
-  ctx.fillStyle=field;ctx.fillRect(hem,hem,w-hem*2,h-hem*2);
-  ctx.strokeStyle='#a8844e';ctx.lineWidth=1.8;
-  for(const offset of [hem*.44,hem*.77,hem*1.39,hem*2.43]) ctx.strokeRect(offset,offset,w-2*offset,h-2*offset);
-  const count=Math.max(3,Math.round((h-hem*4)/(hem*2.1)));
-  const across=Math.max(2,Math.round((w-hem*4)/(hem*2.1)));
-  ctx.fillStyle='#997549';ctx.strokeStyle='#563027';ctx.lineWidth=.8;
-  for(let i=0;i<count;i++) for(const x of [hem*1.92,w-hem*1.92]) {
-    petals(ctx,x,hem*2.9+(i+.5)*(h-hem*5.8)/count,hem*.42,5,1.21);
-  }
-  for(let i=0;i<across;i++) for(const y of [hem*1.92,h-hem*1.92]) {
-    petals(ctx,hem*2.9+(i+.5)*(w-hem*5.8)/across,y,hem*.42,5,.85);
-  }
-  const cols=Math.max(1,Math.round(w/(density*1.54)));
-  const rows=Math.max(1,Math.round(h/(density*1.42)));
-  const spacingX=(w-hem*5.9)/cols, spacingY=(h-hem*5.9)/rows;
-  for(let col=0;col<cols;col++) for(let row=0;row<rows;row++) {
-    const x=hem*2.95+(col+.5)*spacingX,y=hem*2.95+(row+.5)*spacingY;
-    const r=Math.min(spacingX,spacingY)*.33;
-    ctx.strokeStyle='#a57648';ctx.lineWidth=1.3;
-    ctx.beginPath();ctx.moveTo(x-r*1.16,y);ctx.lineTo(x,y-r*1.25);ctx.lineTo(x+r*1.16,y);ctx.lineTo(x,y+r*1.25);ctx.closePath();ctx.stroke();
-    ctx.fillStyle='#aa8551';ctx.strokeStyle='#6c472e';
-    petals(ctx,x,y,r*.78,8,.91);
-    ctx.fillStyle='#c1a16c';ctx.beginPath();ctx.arc(x,y,r*.17,0,Math.PI*2);ctx.fill();
-  }
-  const fabric=ctx.getImageData(0,0,w,h);
-  for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
-    const grain=((x*311+y*227+(x*y%71)*7)%17-8)*.64+(x%2===0?1.6:-1.6);
-    const i=(y*w+x)*4;
-    for(let c=0;c<3;c++) fabric.data[i+c]+=grain;
-  }
-  ctx.putImageData(fabric,0,0);
-  const map=new THREE.CanvasTexture(canvas);
-  map.colorSpace=THREE.SRGBColorSpace;
-  map.anisotropy=8;
-  return map;
-}
-
-function rug(scene,x,z,w,d,color) {
-  const textile=rugTexture(color,w,d);
-  const carpet=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshStandardMaterial({
-    map:textile,emissiveMap:textile,emissive:'#ffffff',emissiveIntensity:.075,roughness:.99,
-    polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,
-  }));
-  carpet.rotation.x=-Math.PI/2;
-  carpet.position.set(x,.064,z);
-  scene.add(carpet);
-}
+function rug(...args){renderRug(...args.slice(0,5));}
 
 function wallLining(scene) {
   for(const side of [-1,1]) {
@@ -123,7 +69,7 @@ function wallLining(scene) {
 }
 
 function masterWing(scene) {
-  const limestone=new THREE.MeshStandardMaterial({color:'#998875',roughness:.88});
+  const limestone=finish('lime','#c8bca6');
   const stone=new THREE.MeshStandardMaterial({color:'#5b5147',roughness:.88});
   const ceiling=new THREE.MeshStandardMaterial({color:'#4b4038',roughness:.90});
   const trim=new THREE.MeshStandardMaterial({color:'#8e6447',roughness:.63});
@@ -240,7 +186,7 @@ export function designGallery(scene) {
   rug(scene,-4.16,-1.28,6.47,1.69,'#53312d');
   rug(scene,-4.16,3.25,6.16,1.36,'#543029');
 
-  scene.add(new THREE.HemisphereLight('#fffbf0','#b5937a',.91));
+  scene.add(new THREE.HemisphereLight('#fffbf0','#b5937a',.58));
   const lighting=[
     [[3.84,3.39,-6.1],[3.84,1.84,-8.55],66,46],
     [[3.84,3.39,-3.0],[3.84,.04,-3.05],55,41],
@@ -254,9 +200,9 @@ export function designGallery(scene) {
     [[3.85,3.39,10.02],[3.85,.22,10.24],52,47],
     [[1.65,3.34,8.91],[.63,1.17,9.16],56,37],
     [[6.15,3.34,8.91],[7.10,1.17,9.16],56,37],
-    [[1.80,3.28,12.15],[1.70,1.37,13.20],71,32],
-    [[3.85,3.28,12.15],[3.85,1.48,13.20],72,31],
-    [[5.95,3.28,12.15],[6.00,1.37,13.20],71,32],
+    [[1.80,3.28,12.15],[1.70,1.37,13.20],31,24],
+    [[3.85,3.28,12.15],[3.85,1.48,13.20],29,23],
+    [[5.95,3.28,12.15],[6.00,1.37,13.20],31,24],
     [[-7.03,3.34,-2.65],[-6.61,1.03,-3.92],51,40],
     [[-4.80,3.34,-2.65],[-4.80,1.03,-3.92],56,43],
     [[-2.46,3.34,-2.65],[-2.54,1.03,-3.92],49,40],
@@ -272,7 +218,7 @@ export function designGallery(scene) {
     lamp.target.position.fromArray(target);
     scene.add(lamp,lamp.target);
   }
-  const fill=new THREE.PointLight('#eddabd',4.8,4,2);
+  const fill=new THREE.PointLight('#eddabd',1.35,4,2);
   fill.position.set(3.85,1.46,11.65);
   scene.add(fill);
   return wingWalls;

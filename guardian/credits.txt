@@ -1,0 +1,4 @@
+Chinese Guardian Lion in the Forbidden City, China — Scan-the-World
+https://zenodo.org/records/21671290
+CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/
+Kaiyao adaptation: decimation, rescaling, mirrored placement, ambient occlusion and stone surface. Adapted lion mesh shared under CC BY-NC-SA 4.0. Decorative interpretation, not a Wuzhou kiln artifact.

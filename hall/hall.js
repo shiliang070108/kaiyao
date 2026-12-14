@@ -1,8 +1,9 @@
+import {textile} from './surfaces.js';
 import * as THREE from './vendor/three.module.js';
-import { mountExhibition, updateCollection, readChapter } from './exhibition.js';
-import { designGallery } from './hall-design.js?v=shanshui4';
-import { mountMasterGallery, placeMasterWorks } from './masters-gallery.js';
-import { buildCraftWing, craftExit, craftPassage, cutCraftOpening, wingBounds } from './craft-wing.js?v=shanshui4';
+import { readings, mountExhibition, updateCollection, readChapter } from './exhibition.js?v=garden6';
+import { designGallery } from './hall-design.js?v=walk9';
+import { mountMasterGallery, placeMasterWorks } from './masters-gallery.js?v=garden6';
+import { buildCraftWing, craftExit, craftPassage, cutCraftOpening, wingBounds } from './craft-wing.js?v=garden6';
 
 const embedded = window.parent !== window && new URLSearchParams(location.search).has('in-game');
 if (!embedded) location.replace('../#tour');
@@ -19,7 +20,7 @@ const status = el('status');
 const progress = el('progress');
 const loading = el('loading');
 const keys = new Set();
-const movementKeys = ['ShiftLeft', 'ShiftRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'];
+const movementKeys = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'];
 const eye = 1.62;
 const view = new THREE.Vector3();
 const ray = new THREE.Raycaster();
@@ -142,7 +143,8 @@ function material(section, override, name) {
   const textureName = exhibit
     ? definition.textureNames.find(suitableTexture) ?? section.textureNames.find(suitableTexture)
     : null;
-  const key = [materialName, textureName, glass, exhibit, isFloor].join(':');
+  const lime=matches(name,'QT')&&!isFloor;
+  const key = [materialName, textureName, glass, exhibit, isFloor,lime].join(':');
   if (materialCache.has(key)) return materialCache.get(key);
   const color = isFloor ? '#403831' : colors[materialName] ?? (exhibit ? '#a38d70' : '#665446');
   let appearance;
@@ -160,6 +162,11 @@ function material(section, override, name) {
   } else {
     appearance = new THREE.MeshStandardMaterial({ color, roughness: exhibit ? .31 : .84, side: THREE.DoubleSide });
   }
+  if(lime&&!glass){
+    appearance.color.set('#e2dac7');
+    appearance.roughness=.93;
+    appearance.emissive.set('#393932');
+  }
   if(exhibit){
     glazeEnvironment??=studioReflection();
     appearance.envMap=glazeEnvironment;appearance.envMapIntensity=.53;
@@ -175,11 +182,12 @@ function glassFrame(section, override) {
   return !override && section.material === 'SM_ZG0014';
 }
 
+let blocks;
 async function loadGeometry(name, meta) {
-  const response = await fetch(sourceUrl('meshes', Object.keys(level.meshes).indexOf(name) + '.dat') + '?v=shanshui4');
-  if (!response.ok) throw new Error('模型读取失败 · ' + name);
-  const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
-  const data = await new Response(stream).arrayBuffer();
+  const [pack,start,size]=meta.pack;
+  const src=await blocks[pack];
+  const data=src.slice(start,start+size);
+  if(data.byteLength!==33*meta.vertices+4*meta.indices)throw Error('展品数据不完整');
   const geometry = new THREE.BufferGeometry();
   const { vertices, indices, sections, bounds } = meta;
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(data, 0, vertices * 3), 3));
@@ -370,8 +378,8 @@ function move(dt) {
       if(exitRoute.length) aimAt(exitRoute[0]);
     }
   }
-  const sprint = keys.has('ShiftLeft') || keys.has('ShiftRight');
-  const step = 2.65 * (sprint ? 1.7 : 1) * dt / Math.hypot(forward, right);
+
+  const step = 2.65 * 2.2 * dt / Math.hypot(forward, right);
   walkAxis((-Math.sin(yaw) * forward + Math.cos(yaw) * right) * step, 0);
   walkAxis(0, (-Math.cos(yaw) * forward - Math.sin(yaw) * right) * step);
   if(exitOpened&&Math.abs(camera.position.x-exitX)<.64&&camera.position.z<=exitThreshold){
@@ -491,13 +499,13 @@ function bindControls() {
   document.addEventListener('pointerlockchange', () => {
     const locked = document.pointerLockElement === canvas;
     enter.textContent = locked ? '退出沉浸（Esc）' : '沉浸参观';
-    controls.textContent = locked ? 'WASD 移动 · Shift 奔跑 · 鼠标看向 · E 近看展品 · Esc 退出沉浸' : 'WASD 移动 · Shift 奔跑 · 拖动查看 · E 近看展品';
+    controls.textContent = locked ? 'WASD 移动 · 鼠标看向 · E 近看展品 · Esc 退出沉浸' : 'WASD 移动 · 拖动查看 · E 近看展品';
   });
   enter.addEventListener('click', () => {
     if (document.pointerLockElement === canvas) document.exitPointerLock();
     else {
       const action = canvas.requestPointerLock?.();
-      action?.catch(() => { controls.textContent = 'WASD 移动 · Shift 奔跑 · 拖动查看 · E 近看展品'; });
+      action?.catch(() => { controls.textContent = 'WASD 移动 · 拖动查看 · E 近看展品'; });
     }
   });
   canvas.addEventListener('pointerdown', event => {
@@ -539,12 +547,12 @@ async function start() {
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2, 2560/Math.max(1,stage.clientWidth)));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.095;
+  renderer.toneMappingExposure = .96;
   stage.prepend(renderer.domElement);
   resize();
   window.addEventListener('resize', resize);
   scene.background = new THREE.Color('#251c19');
-  level = await fetch('./level.json?v=shanshui4').then(response => {
+  level = await fetch('./gallery.json?v=garden6').then(response => {
     if (!response.ok) throw new Error('请从开窑本地试玩入口打开');
     return response.json();
   });
@@ -554,15 +562,22 @@ async function start() {
   const geometries = new Map();
   progress.max = entries.length;
   progress.value = 0;
+  blocks=Array.from({length:5},async(_,i)=>{
+    const r=await fetch('./gallery-'+i+'.bin?v=garden6');
+    if(!r.ok)throw Error('展柜暂未载入');
+    return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  });
+  await Promise.all(blocks);
   let cursor = 0;
   await Promise.all(Array.from({ length: 8 }, async () => {
     while (cursor < entries.length) {
       const [name, metadata] = entries[cursor++];
       geometries.set(name, await loadGeometry(name, metadata));
       progress.value = geometries.size;
-      loading.textContent = '正在读取原展厅 · ' + geometries.size + '/' + entries.length;
+      loading.textContent = '正在布置展柜 · ' + geometries.size + '/' + entries.length;
     }
   }));
+  blocks=null;
   placeGalleryMeshes(geometries);
   addExhibition();
   addReturnDoor();
@@ -603,6 +618,11 @@ async function start() {
     }
   });
   enter.disabled = false;
+  el('learn').disabled=false;
+  el('learn').onclick=()=>{
+    keys.clear();if(document.pointerLockElement)document.exitPointerLock();
+    readChapter(chapter,readings[0]);
+  };
   el('open-masters').disabled=false;
   collectionButton.disabled = false;
   stops.hidden = false;
@@ -615,15 +635,8 @@ if (embedded) {
     if (document.pointerLockElement) document.exitPointerLock();
     keys.clear();
     closeInspection();
-    if (!stops.children.length) return;
-    const {x}=camera.position;
-    const portal=(craftPassage.from+craftPassage.to)*.5;
-    if(activeSlot==null){tellWorkshop({type:'museum-exit'});return;}
-    exitRoute=x>=wingBounds.left?[]:[[9.58,portal]];
-    if(x<7.25&&Math.abs(camera.position.z-portal)>.42) exitRoute.unshift([3.84,portal]);
-    exitRoute.push([exitX,exitZ+.64]);
-    aimAt(exitRoute[0]);
-    controls.textContent='独立出口在工艺厅内 · 沿指引步行 · 按 E 推门';
+    exitRoute=[];exitCrossed=true;
+    tellWorkshop({type:'museum-exit'});
   });
   tellWorkshop({ type: 'museum-ready' });
   start().catch(error => {

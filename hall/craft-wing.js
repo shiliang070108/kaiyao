@@ -1,5 +1,6 @@
+import {renderRug,finish} from './surfaces.js?v=garden6';
 import * as THREE from './vendor/three.module.js';
-import {block, sign} from './exhibition.js';
+import {block, sign} from './exhibition.js?v=garden6';
 
 export const craftPassage={from:-2.94,to:-.69,ceiling:2.72};
 export const craftExit={x:11.22,z:-5.59,threshold:-6.80};
@@ -75,9 +76,9 @@ export function cutCraftOpening(geometry,matrix) {
   return result;
 }
 
-const oak=new THREE.MeshStandardMaterial({color:'#4c3229',roughness:.78});
-const wall=new THREE.MeshStandardMaterial({color:'#786754',roughness:.94});
-const plaster=new THREE.MeshStandardMaterial({color:'#ab9880',roughness:.87});
+const oak=finish('elm','#b6937b',.64);
+const wall=finish('lime','#c2ae95');
+const plaster=finish('lime','#dfd0bd');
 const bronze=new THREE.MeshStandardMaterial({color:'#ae8b55',metalness:.48,roughness:.42});
 const floor=new THREE.MeshStandardMaterial({color:'#3d3d35',roughness:.88});
 const green=new THREE.MeshStandardMaterial({color:'#385047',roughness:.79});
@@ -222,8 +223,8 @@ export function buildCraftWing(scene) {
   }
   for(const x of [7.53,8.70]) place(.17,.30,to-from+.23,oak,x,ceiling+.066,middle);
   signText(2.08,.33,7.22,3.00,middle,'婺州窑工艺厅',-Math.PI/2);
-  signText(1.62,.28,craftExit.x,2.63,-5.544,'出口 · 回工坊');
-  place(1.98,.036,8.17,darkWine,11.45,.070,-1.06);
+  signText(1.62,.28,craftExit.x,2.63,-5.544,'正门 · 回窑坊');
+  renderRug(scene,11.45,-1.06,1.98,8.17,.076);
   for(const side of [-1,1]) for(const inset of [.83,.91]) place(.022,.008,8.06,bronze,11.45+side*inset,.094,-1.06);
   for(const z of [-4.06,-1.15,1.79]){
     place(6.17,.115,.154,oak,11.70,3.449,z);
