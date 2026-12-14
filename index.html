@@ -153,7 +153,7 @@ body.panorama #rest-hint,body.panorama #app[data-view=game] :is(header,#game,.vi
   <div id="porcelain"><img draggable="false" id="jar-face" src="./porcelain/00.webp" fetchpriority="high" alt="婺州窑青釉堆塑人物罐推定复原"><span id="spin-help">左右拖动 · 转看人物与禽兽</span></div>
   <canvas id="scene" aria-label="婺州窑三维工坊"></canvas>
   <div class="vignette"></div>
-  <header><a class="brand" href="./"><span class="seal">婺</span><span>开窑 <small>婺州窑</small></span></a><div class="header-actions"><button class="quiet" id="clarity" title="Q 切换画质，H 隐藏界面">清晰</button><button class="quiet" id="save-menu" hidden>存档</button><button class="quiet" id="leave-wheel" hidden>离开工位</button><button class="primary" id="workshop-book" hidden>工坊商店</button><button class="quiet" id="journal" hidden>非遗手记</button><button class="quiet" id="history">工艺与历史</button></div></header>
+  <header><a class="brand" href="./"><span class="seal">婺</span><span>开窑 <small>婺州窑</small></span></a><div class="header-actions"><button class="quiet" id="clarity" title="Q 切换画质，H 隐藏界面">清晰</button><button class="quiet" id="save-menu" hidden>存档</button><button class="quiet" id="leave-wheel" hidden>离开工位</button><button class="primary" id="workshop-book" hidden>工坊商店</button><button class="quiet" id="journal" hidden>非遗手记</button><button class="quiet" id="music-switch" title="婺水窑歌 · 开关音乐" aria-pressed="false">♫ 音乐</button><button class="quiet" id="history">工艺与历史</button></div></header>
   <section id="intro" class="intro">
     <div class="eyebrow"><b>金华</b> 婺州窑 · 制瓷体验</div>
     <h1>开窑</h1>
@@ -5580,5 +5580,56 @@ else {id('unsupported').hidden=false;id('start').disabled=true;}
 #folio button,#folio select{margin:4px;padding:8px 12px}#folio a{color:#edca87;text-decoration:underline}#folio article{background:#30372e;margin:12px 0;padding:12px 16px;border-left:2px solid #c2ab7c}
 #folio small{color:#c1beac}#folio output{display:block;white-space:pre-line;margin:12px 0}#folio canvas{width:100%;height:auto}
 </style>
-<script src="./hall/heritage.js"></script></body>
+<script src="./hall/heritage.js"></script><script>
+(()=>{
+ const btn=document.getElementById('music-switch');
+ let ctx,gain,source,pending,enabled=true;
+ try{enabled=localStorage.getItem('kaiyao-bgm')!=='off'}catch{}
+ function label(){
+   btn.setAttribute('aria-pressed',String(enabled&&!!source));
+   btn.textContent=!enabled?'♫ 关':source?'♫ 开':pending?'♫ …':'♫ 音乐';
+ }
+ async function play(){
+   if(!enabled)return;
+   try{
+     if(!ctx){
+       ctx=new AudioContext();
+       gain=ctx.createGain();gain.gain.value=0;gain.connect(ctx.destination);
+     }
+     if(ctx.state!=='running')await ctx.resume();
+     if(!enabled)return;
+     if(!source&&!pending){
+       pending=fetch('./wushui-loop.ogg').then(r=>{
+         if(!r.ok)throw Error('music '+r.status);
+         return r.arrayBuffer()
+       }).then(b=>ctx.decodeAudioData(b));
+       label();
+     }
+     if(!source){
+       const buffer=await pending;
+       if(!source&&enabled){
+         if(buffer.duration<162)throw Error('short music track');
+         source=ctx.createBufferSource();source.buffer=buffer;
+         // Stay inside the encoded pre-roll and post-roll for a sample-accurate repeat.
+         source.loop=true;source.loopStart=2;source.loopEnd=162;
+         source.connect(gain);source.start(0,2);
+       }
+     }
+     if(enabled)gain.gain.setTargetAtTime(.31,ctx.currentTime,.22);
+     label()
+   }catch(e){pending=null;btn.textContent='♫ 重试';console.warn('婺水窑歌',e)}
+ }
+ btn.onclick=()=>{
+   enabled=!(source&&enabled||pending&&enabled);
+   try{localStorage.setItem('kaiyao-bgm',enabled?'on':'off')}catch{}
+   if(enabled)play();
+   else if(gain)gain.gain.setTargetAtTime(0,ctx.currentTime,.05);
+   label()
+ };
+ document.getElementById('saves').addEventListener('click',e=>{
+   if(e.target.closest('#tour,#save-slots button'))play()
+ },true);
+ label()
+})();
+</script></body>
 </html>
