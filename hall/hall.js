@@ -1,9 +1,9 @@
 import {textile} from './surfaces.js';
 import * as THREE from './vendor/three.module.js';
-import { readings, mountExhibition, updateCollection, readChapter } from './exhibition.js?v=garden6';
-import { designGallery } from './hall-design.js?v=walk9';
-import { mountMasterGallery, placeMasterWorks } from './masters-gallery.js?v=garden6';
-import { buildCraftWing, craftExit, craftPassage, cutCraftOpening, wingBounds } from './craft-wing.js?v=garden6';
+import { readings, mountExhibition, updateCollection, readChapter } from './exhibition.js?v=read15';
+import { designGallery } from './hall-design.js?v=read15';
+import { mountMasterGallery, placeMasterWorks } from './masters-gallery.js?v=read15';
+import { buildCraftWing, craftExit, craftPassage, cutCraftOpening, wingBounds } from './craft-wing.js?v=read15';
 
 const embedded = window.parent !== window && new URLSearchParams(location.search).has('in-game');
 if (!embedded) location.replace('../#tour');
@@ -100,7 +100,13 @@ const tour = [
   { title: '婺州窑工艺厅', from: [10.27, eye, -1.81], to: [14.57, 1.88, -1.26] },
 ];
 
+function readingZoom(value) {
+  camera.zoom = THREE.MathUtils.clamp(value, 1, 3.5);
+  camera.updateProjectionMatrix();
+}
+
 function chooseStop(index) {
+  readingZoom(1);
   closeInspection();
   exitRoute=[];
   const stop = tour[index];
@@ -473,8 +479,8 @@ function rotate(dx, dy) {
     orbitYaw -= dx * .008;
     orbitPitch = THREE.MathUtils.clamp(orbitPitch + dy * .006, -1.25, 1.25);
   } else {
-    yaw -= dx * .0031;
-    pitch = THREE.MathUtils.clamp(pitch - dy * .0031, -1.32, 1.32);
+    yaw -= dx * .0031 / camera.zoom;
+    pitch = THREE.MathUtils.clamp(pitch - dy * .0031 / camera.zoom, -1.32, 1.32);
     applyView();
   }
 }
@@ -492,20 +498,20 @@ function bindControls() {
       keys.add(event.code);
     }
     if (event.code === 'KeyE' && !event.repeat) interact();
-    if (event.code === 'Escape') closeInspection();
+    if (event.code === 'Escape') { readingZoom(1); closeInspection(); }
   });
   window.addEventListener('keyup', event => keys.delete(event.code));
   window.addEventListener('blur', () => keys.clear());
   document.addEventListener('pointerlockchange', () => {
     const locked = document.pointerLockElement === canvas;
     enter.textContent = locked ? '退出沉浸（Esc）' : '沉浸参观';
-    controls.textContent = locked ? 'WASD 移动 · 鼠标看向 · E 近看展品 · Esc 退出沉浸' : 'WASD 移动 · 拖动查看 · E 近看展品';
+    controls.textContent = locked ? 'WASD 移动 · 鼠标看向 · 滚轮放大 · E 近看展品 · Esc 退出沉浸' : 'WASD 移动 · 拖动查看 · 滚轮放大 · E 近看展品';
   });
   enter.addEventListener('click', () => {
     if (document.pointerLockElement === canvas) document.exitPointerLock();
     else {
       const action = canvas.requestPointerLock?.();
-      action?.catch(() => { controls.textContent = 'WASD 移动 · 拖动查看 · E 近看展品'; });
+      action?.catch(() => { controls.textContent = 'WASD 移动 · 拖动查看 · 滚轮放大 · E 近看展品'; });
     }
   });
   canvas.addEventListener('pointerdown', event => {
@@ -524,8 +530,13 @@ function bindControls() {
   canvas.addEventListener('pointerup', release);
   canvas.addEventListener('pointercancel', release);
   canvas.addEventListener('wheel', event => {
-    if (!inspected) return;
+    if (event.ctrlKey || event.metaKey) return;
     event.preventDefault();
+    if (!inspected) {
+      const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? stage.clientHeight : 1;
+      readingZoom(camera.zoom * Math.exp(-event.deltaY * units * .0016));
+      return;
+    }
     zoom = THREE.MathUtils.clamp(zoom * Math.exp(event.deltaY * .001), .16, 15);
   }, { passive: false });
   el('closeDetail').addEventListener('click', closeInspection);
@@ -536,6 +547,8 @@ function bindControls() {
 
 function resize() {
   const { clientWidth: width, clientHeight: height } = stage;
+  if (!width || !height) return;
+  renderer.setPixelRatio(Math.min(Math.max(1.25,devicePixelRatio), 2, 3200/width, Math.sqrt(5500000/(width*height))));
   renderer.setSize(width, height);
   for (const viewCamera of [camera, inspectionCamera]) {
     viewCamera.aspect = width / height;
@@ -551,7 +564,7 @@ async function start() {
   manager.itemEnd=url=>{end(url);pending--};
   manager.onError=()=>{badTexture=true};
   renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2, 2560/Math.max(1,stage.clientWidth)));
+
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = .96;
   stage.prepend(renderer.domElement);
@@ -600,7 +613,7 @@ async function start() {
   renderer.setAnimationLoop(time => {
     if(document.hidden||window.frameElement?.hidden)return;
     const motion=keys.size||exitOpened&&exitAmount<1||!exitOpened&&exitAmount>0;
-    const pose=[camera.position.x,camera.position.z,yaw,pitch,orbitYaw,orbitPitch,zoom,!!inspected,stage.clientWidth,stage.clientHeight,exitAmount].join(',');
+    const pose=[camera.position.x,camera.position.z,yaw,pitch,camera.zoom,orbitYaw,orbitPitch,zoom,!!inspected,stage.clientWidth,stage.clientHeight,exitAmount].join(',');
     if(!motion&&pose===previousPose&&time-lastDraw<300)return;
     previousPose=pose;
     lastDraw=time;

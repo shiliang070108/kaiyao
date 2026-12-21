@@ -1,6 +1,6 @@
 import {renderRug,finish} from './surfaces.js?v=garden6';
 import * as THREE from './vendor/three.module.js';
-import {block, sign} from './exhibition.js?v=garden6';
+import {block, sign} from './exhibition.js?v=read15';
 
 export const craftPassage={from:-2.94,to:-.69,ceiling:2.72};
 export const craftExit={x:11.22,z:-5.59,threshold:-6.80};

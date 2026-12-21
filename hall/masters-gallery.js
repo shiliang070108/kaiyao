@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.js';
-import { block, sign } from './exhibition.js';
+import { block, sign } from './exhibition.js?v=read15';
 
 const walnut = new THREE.MeshStandardMaterial({color:'#4c2c24',roughness:.67});
 const stone = new THREE.MeshStandardMaterial({color:'#867257',roughness:.86});

@@ -85,8 +85,14 @@ export function sign(width, height, x, y, z, painter, density = 580) {
   painter(ctx, width, height);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped:false }));
+  // Sample a slightly finer mip only on painted signs, retaining distance filtering.
+  mesh.material.onBeforeCompile = shader => {
+    const signage = THREE.ShaderChunk.map_fragment.replace(
+      'texture2D( map, vMapUv )', 'texture2D( map, vMapUv, -0.48 )');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', signage);
+  };
   mesh.position.set(x, y, z);
   return mesh;
 }
@@ -94,7 +100,7 @@ export function sign(width, height, x, y, z, painter, density = 580) {
 function wrapped(ctx, text, x, y, width, spacing) {
   let line = '';
   for (const character of text) {
-    if (line && ctx.measureText(line + character).width > width) {
+    if (line && !'。，、；：！？》）'.includes(character) && ctx.measureText(line + character).width > width) {
       ctx.fillText(line, x, y);
       y += spacing;
       line = '';
@@ -106,7 +112,7 @@ function wrapped(ctx, text, x, y, width, spacing) {
 }
 
 function wallContent(ctx, width, height, chapter) {
-  const left = .17;
+  const left = .135;
   const paper = ctx.createLinearGradient(0,0,0,height);
   paper.addColorStop(0,'#f0e5d2');
   paper.addColorStop(1,'#dfceb3');
@@ -128,11 +134,11 @@ function wallContent(ctx, width, height, chapter) {
   let y = .66;
   for (const [title, body] of chapter.paragraphs) {
     ctx.fillStyle = '#574731';
-    ctx.font = 'bold .071px "Microsoft YaHei", sans-serif';
+    ctx.font = 'bold .084px "Microsoft YaHei", sans-serif';
     ctx.fillText(title, left, y);
     ctx.fillStyle = '#242c27';
-    ctx.font = '.060px "Microsoft YaHei", sans-serif';
-    y = wrapped(ctx, body, left, y + .099, width - left * 2, .088) + .080;
+    ctx.font = '.076px "Microsoft YaHei", sans-serif';
+    y = wrapped(ctx, body, left, y + .113, width - left * 2, .101) + .059;
   }
 }
 

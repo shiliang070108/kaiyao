@@ -1,6 +1,6 @@
 import {renderRug,finish} from './surfaces.js?v=garden6';
 import * as THREE from './vendor/three.module.js';
-import {sign} from './exhibition.js?v=garden6';
+import {sign} from './exhibition.js?v=read15';
 
 const brass = new THREE.MeshStandardMaterial({color:'#b19357',metalness:.63,roughness:.30});
 const darkOak = finish('elm','#986f63',.63);
