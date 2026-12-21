@@ -7,9 +7,20 @@
 <meta name="description" content="走进第一人称婺州窑工坊，从一团红泥拉坯，到开窑看见自己的茶盏。">
 <script>
 const earlyScene=new Map();
+const sceneCache=window.isSecureContext&&'caches' in window
+ ? caches.open('kaiyao-geometry-v1').catch(()=>null):Promise.resolve(null);
+async function getScene(name){
+ const url='./scene/'+name+'?v=corner7';
+ const cache=await sceneCache;
+ const hit=cache&&await cache.match(url).catch(()=>null);
+ if(hit)return hit;
+ const response=await fetch(url,{priority:'high'});
+ if(response.ok&&cache)cache.put(url,response.clone()).catch(()=>{});
+ return response;
+}
 if(location.protocol.startsWith('http')){
- for(const name of ['map.json','yard.bin','court.bin','roof.bin','plants.bin','rice.bin']){
-  earlyScene.set(name,fetch('./scene/'+name+'?v=corner7').then(r=>r.ok?r:null).catch(()=>null));
+ for(const name of ['map.json','yard-fast.bin','court-fast.bin','roof-fast.bin','plants-fast.bin']){
+  earlyScene.set(name,getScene(name).then(r=>r.ok?r:null).catch(()=>null));
  }
 }
 </script>
@@ -173,7 +184,7 @@ body.panorama #rest-hint,body.panorama #app[data-view=game] :is(header,#game,.vi
     <p class="caption">三国（吴）婺州窑青釉堆塑人物罐 · 上海博物馆<br>据正、背面实拍复原，未见部分为推定</p>
     <div class="intro-actions"><button id="start" class="primary">选择存档</button><button id="photos" class="quiet">看实物对照</button></div>
     <div id="preparation"><button class="quiet" id="prepare-all">预加载全部场景</button> <span id="prepared" role="status"></span></div>
-    <div id="loadline"><span id="load-status" role="status">正在准备窑坊</span><progress id="scene-progress" value="0" max="5"></progress></div>
+    <div id="loadline"><span id="load-status" role="status">正在准备窑坊</span><progress id="scene-progress" value="0" max="4"></progress></div>
   </section>
   <section id="game" hidden>
     <nav id="steps" aria-label="制作进度"></nav>
@@ -1396,7 +1407,7 @@ async function createDepthRenderer() {
     repeatingTexture(['uGrassTuft',grassDirectory+'jingdezhen-grass-tuft.png'],7),repeatingTexture(['uLodge','./scene/lodge.webp'],8),repeatingTexture(['uTerraces','./auction-light.jpg'],9)
   );
   if(location.protocol!=='file:'){
-    for(const [name,url] of [['uRelief','./scene/relief.webp'],['uPeaks','mountains.jpg'],['uBakedSun','shadows.png']]){
+    for(const [name,url] of [['uRelief','./scene/relief-fast.webp'],['uPeaks','mountains.jpg'],['uBakedSun','shadows.png']]){
       const texture=gl.createTexture(),slot=surfaceTextures.length;
       surfaceTextures.push({texture,location:gl.getUniformLocation(program,name)});
       gl.activeTexture(gl.TEXTURE0+slot);gl.bindTexture(gl.TEXTURE_2D,texture);
@@ -1472,16 +1483,18 @@ async function createDepthRenderer() {
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
       detailFiltering();
     };
-    detailImage.src='./scene/detail.webp';
+    detailImage.src='./scene/detail-fast.webp';
     const image=sceneImage();
     // Geometry arrives independently of the colour atlas. Decode off the render thread.
     const scenePath=name=>'./scene/'+name+'?v=corner7';
     const requests=new Map();
-    let worker, failed=false;
+    const workers=[];
+    const stopWorkers=()=>workers.forEach(w=>w.terminate());
+    let failed=false;
     function failLoad(reason){
       if(failed)return;
       failed=true;console.error('Scene load',reason);
-      if(worker)worker.terminate();
+      stopWorkers();
       for(const req of requests.values())req.reject(reason);
       requests.clear();
       id('load-status').textContent='场景未载入完整，请检查网络后重试。';
@@ -1491,16 +1504,16 @@ async function createDepthRenderer() {
     }
     async function fetchAsset(name){
       const early=earlyScene.get(name);earlyScene.delete(name);
-      const res=(early&&await early)||await fetch(scenePath(name));
+      const res=(early&&await early)||await getScene(name);
       if(!res.ok)throw Error(name+' '+res.status);
       return res;
     }
     async function group(key){
-      const raw=await (await fetchAsset(key+'.bin')).arrayBuffer();
+      const raw=await (await fetchAsset(key+'-fast.bin')).arrayBuffer();
       if(failed)throw Error('Stopped');
       return new Promise((resolve,reject)=>{
         requests.set(key,{resolve,reject});
-        worker.postMessage({key,raw},[raw]);
+        workers[['yard','roof','court','plants','rice'].indexOf(key)%workers.length].postMessage({key,raw},[raw]);
       });
     }
 
@@ -1521,7 +1534,7 @@ async function createDepthRenderer() {
        resolve();
        }catch(e){reject(e);}
       };
-      image.src=scenePath('wall-atlas.webp');
+      image.src=scenePath('wall-atlas-fast.webp');
     });
     async function install(key,info,data){
       const vertexSize=info.vertices*36;
@@ -1673,18 +1686,21 @@ async function createDepthRenderer() {
 
     async function prepareScene(){
       await plantGarden();
-      worker=new Worker(scenePath('decode.js'));
+      for(let i=0;i<Math.min(3,Math.max(1,(navigator.hardwareConcurrency||4)-2));i++){
+      const worker=new Worker(scenePath('decode.js'));
+      workers.push(worker);
       worker.onerror=e=>failLoad(Error(e.message));
       worker.onmessage=({data:{key,buffers,error}})=>{
         const req=requests.get(key);requests.delete(key);
         if(error)req.reject(Error(error));else req.resolve(buffers);
       };
+      }
       const manifest=fetchAsset('map.json').then(r=>r.json());
-      const parts=['yard','court','plants','rice','roof'];
+      const parts=['yard','court','plants','roof'];
       const idle=()=>new Promise(resolve=>setTimeout(resolve,0));
       let loaded=0;
-      const guard=Promise.all([fetch('./guardian/lion.json').then(r=>r.json()),fetch('./guardian/lion.bin').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]).then(([m,data])=>install('guardian',m,data));
-      await Promise.all([readyAtlas,guard,...parts.map(async part=>{
+      const guard=()=>Promise.all([fetch('./guardian/lion.json').then(r=>r.json()),fetch('./guardian/lion.bin').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]).then(([m,data])=>install('guardian',m,data));
+      async function loadPart(part){
         const [map,buffers]=await Promise.all([manifest,group(part)]);
         if(part==='yard'){
           yardCells=uploadStatic('kiln',map.yard,buffers[0]);
@@ -1695,12 +1711,17 @@ async function createDepthRenderer() {
             await install(names[i],map.meshes[names[i]],buffers[i]);
           }
         }
+        if(part==='rice')return;
         loaded++;
-        id('load-status').textContent='窑坊准备中  ·  '+loaded+' / 5';
+        id('load-status').textContent='窑坊准备中  ·  '+loaded+' / 4';
         id('scene-progress').value=loaded;
-      })]);
+      }
+      await Promise.all([readyAtlas,...parts.map(loadPart)]);
       for(const [key,value] of Object.entries((await manifest).materials))sourceMaterialIndex.set(key,value);
-      worker.terminate();
+      sceneImages.push(Promise.allSettled([guard(),loadPart('rice')]).then(results=>{
+        stopWorkers();
+        return results.every(r=>r.status==='fulfilled');
+      }));
       await idle();
       yardPrepared=true;window.readyYard=true;
       let loadingAuction;
