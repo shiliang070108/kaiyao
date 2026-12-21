@@ -7,6 +7,11 @@
 <meta name="description" content="走进第一人称婺州窑工坊，从一团红泥拉坯，到开窑看见自己的茶盏。">
 <script>
 const earlyScene=new Map();
+const arrivalImages=['scene/wall-atlas-fast.webp?v=corner7','hall/workshop-v4/finish/forest-atlas.webp','hall/web-textures/courtyard-stone.jpg','hall/web-textures/courtyard-wood.jpg','hall/workshop-v2/jingdezhen-turf.jpg','scene/relief-fast.webp','scene/detail-fast.webp','scene/lodge.webp','shadows.png'];
+if(location.protocol.startsWith('http'))for(const path of arrivalImages){
+ const link=document.createElement('link');
+ link.rel='preload';link.as='image';link.href='./'+path;document.head.append(link);
+}
 const sceneCache=window.isSecureContext&&'caches' in window
  ? caches.open('kaiyao-geometry-v1').catch(()=>null):Promise.resolve(null);
 async function getScene(name){
@@ -19,7 +24,7 @@ async function getScene(name){
  return response;
 }
 if(location.protocol.startsWith('http')){
- for(const name of ['map.json','yard-fast.bin','court-fast.bin','roof-fast.bin','plants-fast.bin']){
+ for(const name of ['arrival.json','entry-fast.bin','studio-fast.bin','plants-fast.bin']){
   earlyScene.set(name,getScene(name).then(r=>r.ok?r:null).catch(()=>null));
  }
 }
@@ -184,7 +189,7 @@ body.panorama #rest-hint,body.panorama #app[data-view=game] :is(header,#game,.vi
     <p class="caption">三国（吴）婺州窑青釉堆塑人物罐 · 上海博物馆<br>据正、背面实拍复原，未见部分为推定</p>
     <div class="intro-actions"><button id="start" class="primary">选择存档</button><button id="photos" class="quiet">看实物对照</button></div>
     <div id="preparation"><button class="quiet" id="prepare-all">预加载全部场景</button> <span id="prepared" role="status"></span></div>
-    <div id="loadline"><span id="load-status" role="status">正在准备窑坊</span><progress id="scene-progress" value="0" max="4"></progress></div>
+    <div id="loadline"><span id="load-status" role="status">正在准备窑坊</span><progress id="scene-progress" value="0" max="3"></progress></div>
   </section>
   <section id="game" hidden>
     <nav id="steps" aria-label="制作进度"></nav>
@@ -688,7 +693,7 @@ const yardTrees=[
   [12.52,25.75,4.65],[-12.4,29.6,6.5],[1.85,29.42,5.2],[7.86,26.25,5.63],
 ];
 let treeTextureReady=false;
-let preloadAuction;
+let preloadAuction,extraGrounds;
 const sceneImages=[];
 function sceneImage(){
  const img=new Image();
@@ -1282,8 +1287,57 @@ async function createDepthRenderer() {
   }
   const asyncLink=gl.getExtension('KHR_parallel_shader_compile');
   gl.linkProgram(program);
+    // Geometry arrives independently of the colour atlas. Decode off the render thread.
+    const scenePath=name=>'./scene/'+name+'?v=corner7';
+    const requests=new Map();
+    const workers=[];
+    const stopWorkers=()=>workers.forEach(w=>w.terminate());
+    let failed=false;
+    function failLoad(reason){
+      if(failed)return;
+      failed=true;console.error('Scene load',reason);
+      stopWorkers();
+      for(const req of requests.values())req.reject(reason);
+      requests.clear();
+      id('load-status').textContent='场景未载入完整，请检查网络后重试。';
+      id('start').textContent='重新加载';
+      id('save-status').textContent='场景加载失败，请关闭存档窗口后重新加载。';
+      window.yardError=true;
+    }
+    async function fetchAsset(name){
+      const early=earlyScene.get(name);earlyScene.delete(name);
+      const res=(early&&await early)||await getScene(name);
+      if(!res.ok)throw Error(name+' '+res.status);
+      return res;
+    }
+    async function group(key){
+      const raw=await (await fetchAsset(key+'-fast.bin')).arrayBuffer();
+      if(failed)throw Error('Stopped');
+      return new Promise((resolve,reject)=>{
+        requests.set(key,{resolve,reject});
+        workers[['entry','studio','plants','grounds','roof','kilns','rice'].indexOf(key)%workers.length].postMessage({key,raw},[raw]);
+      });
+    }
+
+    const initial=new Map();
+    if(location.protocol!=='file:'){
+      for(let i=0;i<Math.min(3,Math.max(1,(navigator.hardwareConcurrency||4)-2));i++){
+      const worker=new Worker(scenePath('decode.js'));
+      workers.push(worker);
+      worker.onerror=e=>failLoad(Error(e.message));
+      worker.onmessage=({data:{key,buffers,error}})=>{
+        const req=requests.get(key);requests.delete(key);
+        if(!req)return;
+        if(error)req.reject(Error(error));else req.resolve(buffers);
+      };
+      }
+      const manifest=fetchAsset('arrival.json').then(r=>r.json());
+      const parts=['entry','studio','plants'];
+      for(const key of parts)initial.set(key,group(key).catch(()=>null));
+      initial.set('manifest',manifest.catch(()=>null));
+    }
   if(asyncLink)while(!gl.getProgramParameter(program,asyncLink.COMPLETION_STATUS_KHR))await new Promise(r=>setTimeout(r,10));
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){console.error(gl.getProgramInfoLog(program));return null;}
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS)){stopWorkers();console.error(gl.getProgramInfoLog(program));return null;}
   surface.id='scene-world';
   surface.setAttribute('aria-hidden','true');
   document.getElementById('scene').before(surface);
@@ -1485,38 +1539,6 @@ async function createDepthRenderer() {
     };
     detailImage.src='./scene/detail-fast.webp';
     const image=sceneImage();
-    // Geometry arrives independently of the colour atlas. Decode off the render thread.
-    const scenePath=name=>'./scene/'+name+'?v=corner7';
-    const requests=new Map();
-    const workers=[];
-    const stopWorkers=()=>workers.forEach(w=>w.terminate());
-    let failed=false;
-    function failLoad(reason){
-      if(failed)return;
-      failed=true;console.error('Scene load',reason);
-      stopWorkers();
-      for(const req of requests.values())req.reject(reason);
-      requests.clear();
-      id('load-status').textContent='场景未载入完整，请检查网络后重试。';
-      id('start').textContent='重新加载';
-      id('save-status').textContent='场景加载失败，请关闭存档窗口后重新加载。';
-      window.yardError=true;
-    }
-    async function fetchAsset(name){
-      const early=earlyScene.get(name);earlyScene.delete(name);
-      const res=(early&&await early)||await getScene(name);
-      if(!res.ok)throw Error(name+' '+res.status);
-      return res;
-    }
-    async function group(key){
-      const raw=await (await fetchAsset(key+'-fast.bin')).arrayBuffer();
-      if(failed)throw Error('Stopped');
-      return new Promise((resolve,reject)=>{
-        requests.set(key,{resolve,reject});
-        workers[['yard','roof','court','plants','rice'].indexOf(key)%workers.length].postMessage({key,raw},[raw]);
-      });
-    }
-
     const readyAtlas=new Promise((resolve,reject)=>{
       image.onerror=()=>reject(Error('materials'));
       image.onload=async()=>{
@@ -1686,24 +1708,17 @@ async function createDepthRenderer() {
 
     async function prepareScene(){
       await plantGarden();
-      for(let i=0;i<Math.min(3,Math.max(1,(navigator.hardwareConcurrency||4)-2));i++){
-      const worker=new Worker(scenePath('decode.js'));
-      workers.push(worker);
-      worker.onerror=e=>failLoad(Error(e.message));
-      worker.onmessage=({data:{key,buffers,error}})=>{
-        const req=requests.get(key);requests.delete(key);
-        if(error)req.reject(Error(error));else req.resolve(buffers);
-      };
-      }
-      const manifest=fetchAsset('map.json').then(r=>r.json());
-      const parts=['yard','court','plants','roof'];
+      const manifest=initial.get('manifest').then(m=>m||fetchAsset('arrival.json').then(r=>r.json()));
+      const parts=['entry','studio','plants'];
       const idle=()=>new Promise(resolve=>setTimeout(resolve,0));
       let loaded=0;
       const guard=()=>Promise.all([fetch('./guardian/lion.json').then(r=>r.json()),fetch('./guardian/lion.bin').then(r=>new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer())]).then(([m,data])=>install('guardian',m,data));
       async function loadPart(part){
-        const [map,buffers]=await Promise.all([manifest,group(part)]);
-        if(part==='yard'){
-          yardCells=uploadStatic('kiln',map.yard,buffers[0]);
+        const [map,buffers]=await Promise.all([manifest,initial.has(part)?initial.get(part).then(b=>b||group(part)):group(part)]);
+        initial.delete(part);
+        if(part==='grounds'){rearCells=uploadStatic('kiln',map.grounds,buffers[0]);}
+        else if(part==='entry'){
+          yardCells=uploadStatic('kiln',map.entry,buffers[0]);
         }else{
           const names=map.groups[part];
           for(let i=0;i<names.length;i++){
@@ -1711,14 +1726,15 @@ async function createDepthRenderer() {
             await install(names[i],map.meshes[names[i]],buffers[i]);
           }
         }
-        if(part==='rice')return;
+        if(!parts.includes(part))return;
         loaded++;
-        id('load-status').textContent='窑坊准备中  ·  '+loaded+' / 4';
+        id('load-status').textContent='窑坊准备中  ·  '+loaded+' / 3';
         id('scene-progress').value=loaded;
       }
       await Promise.all([readyAtlas,...parts.map(loadPart)]);
       for(const [key,value] of Object.entries((await manifest).materials))sourceMaterialIndex.set(key,value);
-      sceneImages.push(Promise.allSettled([guard(),loadPart('rice')]).then(results=>{
+      extraGrounds=Promise.all([loadPart('grounds'),loadPart('kilns')]);
+      sceneImages.push(Promise.allSettled([extraGrounds,loadPart('roof'),guard(),loadPart('rice')]).then(results=>{
         stopWorkers();
         return results.every(r=>r.status==='fulfilled');
       }));
@@ -1868,7 +1884,7 @@ async function createDepthRenderer() {
     for(const q of batches){
       if((q.visitor&&!workshop.firings)||!visible(q.center,q.radius))continue;
       if(!index){gl.drawArrays(gl.TRIANGLES,q.first,q.count);continue;}
-      const far=q.farCount&&Math.hypot(q.center[0]-view.position[0],q.center[2]-view.position[2])>20+q.radius;
+      const far=(q.hasFar??q.farCount)&&Math.hypot(q.center[0]-view.position[0],q.center[2]-view.position[2])>20+q.radius;
       const at=far?q.farStart:q.first;
       if(size&&start+size!==at){gl.drawElements(gl.TRIANGLES,size,gl.UNSIGNED_INT,start*4);size=0;}
       if(!size)start=at;size+=far?q.farCount:q.count;
@@ -1918,6 +1934,7 @@ async function createDepthRenderer() {
     gl.enableVertexAttribArray(place);gl.enableVertexAttribArray(color);gl.enableVertexAttribArray(materialPlace);
     const visible=frameVisibility(w,h,focal);
     drawBakedScenery(baked,visible);
+    if(rearCells&&baked===yardCells)drawBakedScenery(rearCells,visible);
     if(state.mode==='game'&&state.room==='workshop'&&workshopMeshes.size) drawSourceWorkshop(visible);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,vertices.subarray(0,offset),gl.STREAM_DRAW);
     gl.vertexAttribPointer(place,3,gl.FLOAT,false,40,0);
@@ -1986,14 +2003,12 @@ function openSourceMuseumPilot() {
 const canvas = document.querySelector('#scene');
 const ctx = canvas.getContext('2d');
 let drawDepth=null;
-requestAnimationFrame(()=>requestAnimationFrame(async()=>{
- const hero=id('jar-face');
- if(!hero.complete)await Promise.race([hero.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,380))]);
+async function startRenderer(){
  drawDepth=await createDepthRenderer();
  if(!drawDepth||location.protocol==='file:'){
    window.readyYard=true;id('loadline').hidden=true;
  }
-}));
+}
 const TAU = Math.PI * 2;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const add = (a,b) => a.map((n,i) => n+b[i]);
@@ -2173,7 +2188,7 @@ function vertex(point) {
 }
 function project([x,y,z]) { return [width/2+x/z*focus,height/2-y/z*focus]; }
 const sunDirection=unit([.87,.52,.19]);
-let capturingYard=null, yardCells=null, auctionCells=null, bakedScenery=null, yardPrepared=false;
+let capturingYard=null, rearCells=null, yardCells=null, auctionCells=null, bakedScenery=null, yardPrepared=false;
 function ensureYard() {
   if(!yardCells){
     yardCells=captureGeometry(()=>{
@@ -5408,7 +5423,7 @@ function openPreparedSlot(slot,open){
   const menu=id('saves');
   for(const button of menu.querySelectorAll('.shop-row button,#tour'))button.disabled=true;
   open.textContent='准备中…';
-  id('save-status').textContent='正在载入窑坊、梯田和溪岸，完成后自动进入。';
+  id('save-status').textContent='正在准备窑坊，完成后自动进入。';
   function begin(){
     if(ticket!==saveRequest||!menu.open||!open.isConnected||!open.disabled)return;
     if(window.yardError){id('save-status').textContent='载入失败，请关闭窗口并重新加载。';return;}
@@ -5613,9 +5628,16 @@ window.addEventListener('keydown',event=>{
  if(event.code==='KeyH'){document.body.classList.toggle('panorama');}
  if(event.code==='KeyQ'){clarity.click();}
 });
-function jumpToStop(code){
+let jumpRequest=0;
+async function jumpToStop(code){
  const spot={Digit1:[-4,1,-.95,.005],Digit2:[15.6,8.5,2.94,-.15],Digit3:[4.7,12.05,-.055,-.085],Digit5:[0,0,0,-.15]}[code];
  if(spot&&state.room==='workshop'&&state.step===18&&!state.passage&&!state.waiting){
+   const request=++jumpRequest;
+   if(extraGrounds&&(code==='Digit2'||code==='Digit3')){
+     if(!rearCells||!workshopMeshes.has('kiln'))freeRoom('正在准备溪亭和柴窑…');
+     try{await extraGrounds;}catch{freeRoom('场景未载入完整，请刷新页面重试。');return;}
+     if(request!==jumpRequest||state.room!=='workshop'||state.step!==18||state.passage||state.waiting||dialogOpen())return;
+   }
    const [x,z,yaw,pitch]=spot;
    if(courtyardWalkable(x,z)){state.seated=false;state.player={x,z,yaw,pitch};freeRoom('1 梯田 · 2 溪亭 · 3 柴窑'+(activeSlot===null?' · 4 展馆 · 5 迎客石 · 6 拍卖厅':'')+' ｜ H 隐藏界面 · Q 画质 · F 帧率');}
  }
@@ -5681,6 +5703,7 @@ function frame(ms) {
   }
   requestAnimationFrame(frame);
 }
+startRenderer();
 if(ctx) requestAnimationFrame(frame);
 else {id('unsupported').hidden=false;id('start').disabled=true;}
 
