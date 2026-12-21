@@ -544,6 +544,12 @@ function resize() {
 }
 
 async function start() {
+  const manager=THREE.DefaultLoadingManager;
+  let pending=0,badTexture=false;
+  const begin=manager.itemStart.bind(manager),end=manager.itemEnd.bind(manager);
+  manager.itemStart=url=>{pending++;begin(url)};
+  manager.itemEnd=url=>{end(url);pending--};
+  manager.onError=()=>{badTexture=true};
   renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2, 2560/Math.max(1,stage.clientWidth)));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -617,6 +623,10 @@ async function start() {
       }
     }
   });
+  while(pending>0)await new Promise(resolve=>setTimeout(resolve,40));
+  resize();
+  renderer.render(scene,camera);
+  tellWorkshop({type:badTexture?'gallery-failed':'gallery-warm'});
   enter.disabled = false;
   el('learn').disabled=false;
   el('learn').onclick=()=>{
@@ -640,7 +650,7 @@ if (embedded) {
   });
   tellWorkshop({ type: 'museum-ready' });
   start().catch(error => {
-    console.error(error);
+    tellWorkshop({type:'gallery-failed'});console.error(error);
     loading.textContent = '暂时无法打开展厅 · ' + error.message;
     progress.hidden = true;
   });

@@ -5,6 +5,14 @@
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="走进第一人称婺州窑工坊，从一团红泥拉坯，到开窑看见自己的茶盏。">
+<script>
+const earlyScene=new Map();
+if(location.protocol.startsWith('http')){
+ for(const name of ['map.json','yard.bin','court.bin','roof.bin','plants.bin','rice.bin']){
+  earlyScene.set(name,fetch('./scene/'+name+'?v=corner7').then(r=>r.ok?r:null).catch(()=>null));
+ }
+}
+</script>
 <title>开窑 · 婺州窑制盏工坊</title>
 <style>
 :root{color-scheme:dark;font-family:"Microsoft YaHei","PingFang SC",sans-serif;color:#f3e9d2;background:#131714;--paper:#ead9b6;--muted:#c9c5ae;--green:#bcd3ae}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}button,input{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #f4e0ad;outline-offset:4px}button:disabled{cursor:default;opacity:.45}#app{min-height:100svh;position:relative;overflow:hidden}#scene,.vignette{position:absolute;inset:0;width:100%;height:100%}#scene{touch-action:none;cursor:grab}#scene:active{cursor:grabbing}.vignette{pointer-events:none;background:linear-gradient(180deg,#09100dc2,transparent 24%,transparent 70%,#09100dd0)}header{position:absolute;z-index:2;inset:0 0 auto;display:flex;align-items:center;justify-content:space-between;padding:22px clamp(16px,5vw,68px);border-bottom:1px solid #e2cca123;background:#1219134a}.brand{display:flex;align-items:center;gap:11px;color:var(--paper);text-decoration:none;letter-spacing:.12em;font:700 22px "Songti SC",SimSun,serif}.brand small{padding-left:8px;font:400 13px "Microsoft YaHei",sans-serif;color:var(--muted)}.seal{display:grid;place-items:center;border:1px solid #d5b589;color:#ebd5af;width:37px;height:37px;border-radius:5px}.intro{position:absolute;left:clamp(20px,8vw,130px);top:50%;transform:translateY(-42%);max-width:460px;text-shadow:0 2px 10px #050907}.eyebrow{color:#e5ca97;font-size:13px;letter-spacing:.19em}.intro h1{font:700 clamp(60px,10vw,146px)/1.13 "STSong","Songti SC",SimSun,serif;letter-spacing:.06em;color:#f4e8cb;margin:8px 0}.lead{font:400 clamp(21px,3vw,34px)/1.55 "STSong","Songti SC",SimSun,serif;margin:0 0 22px}.caption,#hint{color:var(--muted);line-height:1.55;font-size:14px}.primary,.quiet{border-radius:5px;min-height:43px;padding:9px 16px}.primary{background:#e4d0a2;border:1px solid #f6e1ad;color:#263021;font-weight:700}.primary:hover{background:#f5e6bf}.primary span{margin-left:18px}.quiet,#movement button{background:#18231cdb;border:1px solid #cbb79569;color:var(--paper)}.quiet:hover,#movement button:hover{background:#354034}.guide,.controls,#steps{position:absolute;background:#152019e8;border:1px solid #c8b78847;border-radius:8px}.guide{right:4vw;top:150px;width:min(260px,34vw);padding:14px 17px}.guide p{font-size:15px;line-height:1.65;margin:7px 0 0}#steps{left:50%;top:89px;transform:translateX(-50%);display:flex;gap:4px;padding:5px;max-width:96%}#steps span{padding:7px 10px;border-radius:4px;white-space:nowrap;color:#c4bfad;font-size:13px}#steps .current{background:#ddc99c;color:#172018;font-weight:700}.controls{left:50%;bottom:24px;transform:translateX(-50%);width:min(920px,calc(100% - 28px));display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px}.controls h2{font:700 24px SimSun,serif;color:#f5e4bd;margin:0 0 5px}.controls p{margin:0}.controls button{flex-shrink:0}#extras{display:flex;gap:6px;align-items:center;flex-wrap:wrap}#extras:empty{display:none}#aim{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff8ce;font-size:23px;pointer-events:none}#movement{position:absolute;left:18px;bottom:124px;display:flex;gap:4px}#movement button{width:37px;height:39px;border-radius:4px;touch-action:none}#result h1{font-size:clamp(50px,8vw,98px)}#result label{display:block;margin:16px 0 6px;font-size:14px}input{max-width:100%;padding:10px;background:#14211bdc;color:#f7edda;border:1px solid #bfa87889;border-radius:4px}.result-actions{display:flex;gap:8px;margin-top:12px}dialog{background:#1d2720;color:#f0e6cf;width:min(580px,calc(100% - 36px));padding:26px;border:1px solid #c2a77b;border-radius:8px}dialog::backdrop{background:#07100dcc}dialog form{float:right}dialog h2{font:700 42px SimSun,serif;margin:10px 0}dialog p{line-height:1.8}dialog a{display:block;color:#f1d398;margin:8px 0;text-underline-offset:4px}#unsupported{position:absolute;inset:120px 20px auto;padding:20px;background:#642c23}
@@ -21,6 +29,10 @@
 .fire-air{display:flex;gap:5px;align-items:center;font-size:14px;white-space:nowrap}.fire-air input{width:95px;padding:0;accent-color:#e0a76e}.fire-readout{font-size:14px;color:#f6cf95}.fire-air input,.fire-readout{min-height:27px}#museum-case select{max-width:100%;min-width:135px;background:#2c3d32;color:#eedead;border:1px solid #bd9f70;padding:9px 12px;border-radius:6px;font:inherit}
 #saves{max-height:calc(100svh - 28px);overflow:auto}.save-slot-tag{display:inline-block;margin-left:8px;color:#d4c493;font-size:13px}#save-slots .primary{flex-shrink:0}.controls #extras .primary{box-shadow:0 0 0 1px #e2c99e30}.header-actions .quiet{white-space:nowrap}
 
+#preparation{margin-top:10px;font-size:14px;color:#ecd9b0}
+#prepare-all{padding:6px 12px;font-size:14px}
+#museum-view[hidden].warming{display:block!important;visibility:hidden;pointer-events:none}
+@media(max-width:650px){#preparation{font-size:12px;margin-top:4px}#prepare-all{font-size:12px;padding:4px}#intro .intro-actions button{padding:7px 6px!important}#intro #start:after{content:none!important}}
 #museum-view{position:fixed;inset:0;width:100%;height:100%;height:100dvh;border:0;z-index:20;background:#252019}
 #threshold{position:fixed;inset:0;z-index:25;pointer-events:none;background:#1c1914;opacity:0;transition:opacity 180ms ease}
 #threshold.crossing{opacity:1;pointer-events:auto}
@@ -160,6 +172,7 @@ body.panorama #rest-hint,body.panorama #app[data-view=game] :is(header,#game,.vi
     <p class="lead">从一团红泥，<br>做一只属于你的茶盏。</p>
     <p class="caption">三国（吴）婺州窑青釉堆塑人物罐 · 上海博物馆<br>据正、背面实拍复原，未见部分为推定</p>
     <div class="intro-actions"><button id="start" class="primary">选择存档</button><button id="photos" class="quiet">看实物对照</button></div>
+    <div id="preparation"><button class="quiet" id="prepare-all">预加载全部场景</button> <span id="prepared" role="status"></span></div>
     <div id="loadline"><span id="load-status" role="status">正在准备窑坊</span><progress id="scene-progress" value="0" max="5"></progress></div>
   </section>
   <section id="game" hidden>
@@ -664,6 +677,16 @@ const yardTrees=[
   [12.52,25.75,4.65],[-12.4,29.6,6.5],[1.85,29.42,5.2],[7.86,26.25,5.63],
 ];
 let treeTextureReady=false;
+let preloadAuction;
+const sceneImages=[];
+function sceneImage(){
+ const img=new Image();
+ sceneImages.push(new Promise(resolve=>{
+  img.addEventListener('load',()=>resolve(true),{once:true});
+  img.addEventListener('error',()=>resolve(false),{once:true});
+ }));
+ return img;
+}
 async function createDepthRenderer() {
   if(typeof WebGLRenderingContext==='undefined') return null;
   const surface=document.createElement('canvas');
@@ -1279,7 +1302,7 @@ async function createDepthRenderer() {
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     }
-    const image=new Image();
+    const image=sceneImage();
     image.onload=()=>{
       const source=document.createElement('canvas');
       source.width=source.height=uniform==='uTerraces'?1024:uniform==='uLodge'?Math.min(2048,gl.getParameter(gl.MAX_TEXTURE_SIZE)):tuft?512:Math.min(2048,image.naturalWidth);
@@ -1381,9 +1404,9 @@ async function createDepthRenderer() {
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,name==='uRelief'?gl.REPEAT:gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,name!=='uBakedSun'?gl.REPEAT:gl.CLAMP_TO_EDGE);
-      const img=new Image();img.onload=()=>{gl.activeTexture(gl.TEXTURE0+slot);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);if(name==='uRelief'){gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);detailFiltering();}};img.src=url;
+      const img=sceneImage();img.onload=()=>{gl.activeTexture(gl.TEXTURE0+slot);gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);if(name==='uRelief'){gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);detailFiltering();}};img.src=url;
     }
-    const treeImage=new Image();
+    const treeImage=sceneImage();
     treeImage.onload=()=>{
       const treeCanvas=document.createElement('canvas');
       treeCanvas.width=2048;treeCanvas.height=2048;
@@ -1438,7 +1461,7 @@ async function createDepthRenderer() {
   if(location.protocol!=='file:'&&gl.getExtension('OES_element_index_uint')){
     const root='./'+encodeURIComponent('hall')+'/workshop-v4/';
     const workshopAsset=name=>root+name+'?revision=shanshui4';
-    const detailImage=new Image();
+    const detailImage=sceneImage();
     detailImage.onload=()=>{
       const source=detailImage;
       gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,detailAtlas);
@@ -1450,7 +1473,7 @@ async function createDepthRenderer() {
       detailFiltering();
     };
     detailImage.src='./scene/detail.webp';
-    const image=new Image();
+    const image=sceneImage();
     // Geometry arrives independently of the colour atlas. Decode off the render thread.
     const scenePath=name=>'./scene/'+name+'?v=corner7';
     const requests=new Map();
@@ -1467,7 +1490,8 @@ async function createDepthRenderer() {
       window.yardError=true;
     }
     async function fetchAsset(name){
-      const res=await fetch(scenePath(name));
+      const early=earlyScene.get(name);earlyScene.delete(name);
+      const res=(early&&await early)||await fetch(scenePath(name));
       if(!res.ok)throw Error(name+' '+res.status);
       return res;
     }
@@ -1479,7 +1503,7 @@ async function createDepthRenderer() {
         worker.postMessage({key,raw},[raw]);
       });
     }
-    loadStatic('auction').then(c=>auctionCells=c).catch(()=>{});
+
     const readyAtlas=new Promise((resolve,reject)=>{
       image.onerror=()=>reject(Error('materials'));
       image.onload=async()=>{
@@ -1679,6 +1703,9 @@ async function createDepthRenderer() {
       worker.terminate();
       await idle();
       yardPrepared=true;window.readyYard=true;
+      let loadingAuction;
+      preloadAuction=()=>auctionCells?Promise.resolve():loadingAuction??=(loadStatic('auction').then(c=>auctionCells=c).finally(()=>loadingAuction=null));
+      setTimeout(()=>preloadAuction().catch(()=>{}),1200);
       id('load-status').textContent='窑坊已就绪';
       id('scene-progress').hidden=true;
       
@@ -1939,6 +1966,8 @@ const canvas = document.querySelector('#scene');
 const ctx = canvas.getContext('2d');
 let drawDepth=null;
 requestAnimationFrame(()=>requestAnimationFrame(async()=>{
+ const hero=id('jar-face');
+ if(!hero.complete)await Promise.race([hero.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,380))]);
  drawDepth=await createDepthRenderer();
  if(!drawDepth||location.protocol==='file:'){
    window.readyYard=true;id('loadline').hidden=true;
@@ -3918,7 +3947,7 @@ function renderScene(state,time) {
   if(!display&&state.room==='auction') drawAuctionBoard();
   if(!display&&!document.body.classList.contains('panorama')) exhibitSigns(state);
   if(!display&&!state.stationTrip&&[1,2].includes(state.step)&&state.benchView==='section') labelClaySection(state.shape,state.step===1?state.depth:state.shape.openingDepth??1);
-  if(state.mode==='game'&&state.step===9&&!state.waiting&&state.shape.kiln!=='electric') {
+  if(state.mode==='game'&&state.step===9&&!state.waiting&&!state.fire.quick&&state.shape.kiln!=='electric') {
     drawFireMarker(state.holdingFuel?fuelAreas.mouth:fuelAreas.rack);
   }
   if(state.mode==='game' && state.waiting && [3,9,10].includes(state.step)) {
@@ -4455,6 +4484,23 @@ function updateFireReadout() {
   syncAction();
 }
 function updateKiln(dt) {
+ if(!atWorkstation(9)||dialogOpen()||document.hidden)return;
+ if(!state.fire.quick)return simulateKiln(dt);
+ if(kilnReady())return;
+ const electric=state.shape.kiln==='electric';
+ for(let remaining=dt*6;remaining>0&&!kilnReady();remaining-=.025){
+   const target=firingStages[state.fire.phase],aim=(target.low+target.high)/2;
+   if(!electric&&state.fire.bed<(state.fire.phase===0?.58:.82)){
+     state.fire.bed=Math.min(1.15,state.fire.bed+.40);
+     state.fuel++;state.firePulse=time;
+   }
+   state.air=clamp(Math.round(electric?(aim-12)/.89:((aim-12)/Math.min(1,state.fire.bed)-34)/68*100),15,95);
+   simulateKiln(Math.min(.025,remaining));
+ }
+
+ if(kilnReady()){state.fireEvent='快速烧制完成，点击封窑。';updateFireReadout();saveDraft()}
+}
+function simulateKiln(dt) {
   if(!atWorkstation(9)||dialogOpen()||document.hidden) return;
   const current=state.fire;
   const electric=state.shape.kiln==='electric';
@@ -4482,7 +4528,7 @@ function updateKiln(dt) {
   }
 }
 function feedKiln() {
-  if(!atWorkstation(9)||state.shape.kiln==='electric'||!state.holdingFuel) return;
+  if(!atWorkstation(9)||state.fire.quick||state.shape.kiln==='electric'||!state.holdingFuel) return;
   state.holdingFuel=false;
   state.fire.bed=Math.min(1.15,state.fire.bed+.40);
   state.fuel+=1;state.firePulse=time;
@@ -4510,7 +4556,17 @@ function drawFireControls(extras) {
     setFireAir(15);slider.value=state.air;saveDraft();
   });
   settle.disabled=state.waiting;
-  extras.append(label,settle);
+  const quick=button(state.fire.quick?'切回手动':'快速烧制 · 6倍',()=>{
+    if(!atWorkstation(9))return;
+    state.fire.quick=!state.fire.quick;
+    state.holdingFuel=false;
+    state.fireEvent=state.fire.quick?'自动控火中。':'';
+    saveDraft();renderUI();
+  });
+  quick.id='quick-fire';quick.disabled=state.waiting;
+  quick.setAttribute('aria-pressed',String(!!state.fire.quick));
+  if(state.fire.quick)extras.replaceChildren(quick);
+  else extras.append(label,settle,quick);
   updateFireReadout();
 }
 function next() {
@@ -4634,10 +4690,10 @@ function act() {
     case 9:
       if(kilnReady()) {
         state.shape.seed=Math.random()*TAU;state.shape.air=state.air;state.shape.firingScore=Math.round(clamp(100-state.fire.stress,45,100));
-        saveDraft();transition(3200,next);
+        saveDraft();transition(state.fire.quick?520:3200,next);
       }
       return;
-    case 10: transition(1900,next);return;
+    case 10: transition(state.fire.quick?320:1900,next);return;
     case 11:
       state.shape.fuel=2+state.heat/45;
       state.pieceId=globalThis.crypto?.randomUUID?.()??`${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -4852,7 +4908,7 @@ function overFireArea(point,area) {
 }
 
 canvas.addEventListener('pointerdown',event=>{
-  if(state.mode==='game'&&state.step===9&&!state.waiting&&state.shape.kiln!=='electric') {
+  if(state.mode==='game'&&state.step===9&&!state.waiting&&!state.fire.quick&&state.shape.kiln!=='electric') {
     const point=localPoint(event);
     if(overFireArea(point,fuelAreas.mouth)&&state.holdingFuel) {feedKiln();return;}
     if(overFireArea(point,fuelAreas.rack)) {
@@ -5397,6 +5453,53 @@ function spinJar(angle){
 id('tour').onclick=()=>openPreparedSlot(null,id('tour'));
 id('start').addEventListener('click',openSaves);
 const museumView=id('museum-view');
+const hallUrl='./hall/?in-game&wing=warm14';
+let hallLoaded=false,hallFailed=false;
+const prepareButton=id('prepare-all');
+if(location.protocol==='file:')prepareButton.hidden=true;
+function waitScene(check,failed){
+ return new Promise((resolve,reject)=>{
+   const start=performance.now();
+   function poll(){
+     if(check())return resolve();
+     if(failed()||performance.now()-start>90000)return reject(Error('scene timeout'));
+     setTimeout(poll,100);
+   }
+   poll();
+ });
+}
+prepareButton.onclick=async()=>{
+ const status=id('prepared');
+ prepareButton.disabled=true;
+ let stage='窑坊与庭院';
+ try{
+   status.textContent='正在准备窑坊与庭院…';
+   await waitScene(()=>window.readyYard,()=>window.yardError);
+   if(!preloadAuction||!(await Promise.all(sceneImages)).every(Boolean))throw Error('scene images');
+   stage='拍卖厅';status.textContent='窑坊就绪 · 正在准备拍卖厅…';
+   await preloadAuction();
+   stage='博物馆';status.textContent='正在布置博物馆与工艺厅…';
+   if(!hallLoaded){
+     if(museumView.hidden)museumView.classList.add('warming');
+     if(!museumView.getAttribute('src')||hallFailed){
+       hallFailed=false;museumView.src=hallUrl;
+     }
+     await waitScene(()=>hallLoaded,()=>hallFailed);
+   }
+   prepareButton.textContent='全部场景已就绪';
+   status.textContent='可选择存档或游窑';
+ }catch(e){
+   console.warn(stage,e);
+   if(stage==='博物馆')hallFailed=true;
+   prepareButton.disabled=false;prepareButton.textContent='重新预加载';
+   status.textContent=stage+'尚未就绪'+(stage==='窑坊与庭院'?'，请刷新重试':'');
+ }finally{museumView.classList.remove('warming')}
+};
+window.addEventListener('message',e=>{
+ if(e.origin!==location.origin||e.source!==museumView.contentWindow)return;
+ if(e.data?.type==='gallery-warm')hallLoaded=true;
+ if(e.data?.type==='gallery-failed')hallFailed=true;
+});
 function syncIntegratedMuseum() {
   if(museumView.hidden) return;
   const collection=Object.fromEntries(Object.entries(workshop.museum).flatMap(([number,piece])=>{
@@ -5414,7 +5517,7 @@ function openIntegratedMuseum() {
   museumView.hidden=false;
   id('app').inert=true;
   id('app').setAttribute('aria-hidden','true');
-  if(!museumView.getAttribute('src')) museumView.src='./hall/?in-game&wing=walk9';
+  if(!museumView.getAttribute('src')||hallFailed){hallFailed=false;museumView.src=hallUrl;}
   museumView.contentWindow.focus();
   museumView.contentWindow.postMessage({type:'museum-open'},location.origin);
   syncIntegratedMuseum();
@@ -5633,3 +5736,5 @@ else {id('unsupported').hidden=false;id('start').disabled=true;}
 })();
 </script></body>
 </html>
+
+
