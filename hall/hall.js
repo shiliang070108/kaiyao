@@ -639,7 +639,7 @@ async function start() {
   while(pending>0)await new Promise(resolve=>setTimeout(resolve,40));
   resize();
   renderer.render(scene,camera);
-  tellWorkshop({type:badTexture?'gallery-failed':'gallery-warm'});
+  // Signal readiness after the loading overlay is closed.
   enter.disabled = false;
   el('learn').disabled=false;
   el('learn').onclick=()=>{
@@ -651,6 +651,7 @@ async function start() {
   stops.hidden = false;
   el('reticle').hidden = false;
   status.hidden = true;
+  tellWorkshop({type:'gallery-warm',badTexture});
 }
 
 if (embedded) {

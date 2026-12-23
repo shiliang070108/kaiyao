@@ -5489,8 +5489,17 @@ function spinJar(angle){
 id('tour').onclick=()=>openPreparedSlot(null,id('tour'));
 id('start').addEventListener('click',openSaves);
 const museumView=id('museum-view');
-const hallUrl='./hall/?in-game&wing=read15';
-let hallLoaded=false,hallFailed=false;
+const hallUrl='./hall/?in-game&wing=ready16';
+let hallLoaded=false,hallFailed=false,hallTextureWarning=false,hallRetry=false;
+function ensureMuseum(retry=false){
+  if(museumView.contentDocument?.getElementById('status')?.hidden){
+    hallLoaded=true;hallFailed=false;
+    return;
+  }
+  if(museumView.getAttribute('src')&&!hallFailed&&!(retry&&hallRetry))return;
+  hallLoaded=false;hallFailed=false;
+  hallRetry=false;museumView.src=hallUrl;
+}
 const prepareButton=id('prepare-all');
 if(location.protocol==='file:')prepareButton.hidden=true;
 function waitScene(check,failed){
@@ -5517,24 +5526,28 @@ prepareButton.onclick=async()=>{
    stage='博物馆';status.textContent='正在布置博物馆与工艺厅…';
    if(!hallLoaded){
      if(museumView.hidden)museumView.classList.add('warming');
-     if(!museumView.getAttribute('src')||hallFailed){
-       hallFailed=false;museumView.src=hallUrl;
-     }
+     ensureMuseum(true);
      await waitScene(()=>hallLoaded,()=>hallFailed);
    }
-   prepareButton.textContent='全部场景已就绪';
-   status.textContent='可选择存档或游窑';
+   prepareButton.textContent=hallTextureWarning?'场景可进入':'全部场景已就绪';
+   status.textContent=hallTextureWarning?'展厅可进入，部分贴图未加载':'可选择存档或游窑';
  }catch(e){
    console.warn(stage,e);
-   if(stage==='博物馆')hallFailed=true;
+   if(stage==='博物馆'&&!hallLoaded)hallRetry=true;
    prepareButton.disabled=false;prepareButton.textContent='重新预加载';
    status.textContent=stage+'尚未就绪'+(stage==='窑坊与庭院'?'，请刷新重试':'');
  }finally{museumView.classList.remove('warming')}
 };
 window.addEventListener('message',e=>{
  if(e.origin!==location.origin||e.source!==museumView.contentWindow)return;
- if(e.data?.type==='gallery-warm')hallLoaded=true;
- if(e.data?.type==='gallery-failed')hallFailed=true;
+ if(e.data?.type==='museum-ready'){
+   hallLoaded=false;hallFailed=false;
+   if(museumView.hidden) museumView.contentWindow.postMessage({type:'museum-collection',collection:{},masters:masterWorks,slot:null},location.origin);
+ }
+ if(e.data?.type==='gallery-warm'){
+   hallLoaded=true;hallFailed=false;hallTextureWarning=!!e.data.badTexture;
+ }
+ if(e.data?.type==='gallery-failed'){hallLoaded=false;hallFailed=true;}
 });
 function syncIntegratedMuseum() {
   if(museumView.hidden) return;
@@ -5553,7 +5566,7 @@ function openIntegratedMuseum() {
   museumView.hidden=false;
   id('app').inert=true;
   id('app').setAttribute('aria-hidden','true');
-  if(!museumView.getAttribute('src')||hallFailed){hallFailed=false;museumView.src=hallUrl;}
+  ensureMuseum();
   museumView.contentWindow.focus();
   museumView.contentWindow.postMessage({type:'museum-open'},location.origin);
   syncIntegratedMuseum();
