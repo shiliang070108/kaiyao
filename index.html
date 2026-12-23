@@ -5475,10 +5475,15 @@ function openPreparedSlot(slot,open){
   }
   begin();
 }
+const welcomeStoneView=[0,0,0,-.15];
+function startAtWelcomeStone(){
+  const [x,z,yaw,pitch]=welcomeStoneView;
+  state.player={x,z,yaw,pitch};
+}
 function launchSlot(slot) {
   id('saves').close();
   if(slot===null){
-  enter(false);state.player=location.hash==='#stone'?{x:0,z:0,yaw:0,pitch:-.15}:{x:-4,z:1,yaw:-.95,pitch:.005};
+  enter(false);startAtWelcomeStone();
  freeRoom('1 梯田 · 2 溪亭 · 3 柴窑'+(activeSlot===null?' · 4 展馆 · 5 迎客石 · 6 拍卖厅':'')+' ｜ H 隐藏界面 · Q 画质 · F 帧率');
    return;
   }
@@ -5500,8 +5505,8 @@ function launchSlot(slot) {
     else freeRoom();
   }
   else {
-    // Start at the courtyard overlook. Only interacting at the wheel enters the lesson.
-    state.player={x:-4,z:1,yaw:-.95,pitch:-.005};
+    // Face the welcome stone. Only interacting at the wheel enters the lesson.
+    startAtWelcomeStone();
     state.step=19;state.walk=true;
     guideRoute(false);
     renderUI();
@@ -5682,7 +5687,7 @@ window.addEventListener('keydown',event=>{
 });
 let jumpRequest=0;
 async function jumpToStop(code){
- const spot={Digit1:[-4,1,-.95,.005],Digit2:[15.6,8.5,2.94,-.15],Digit3:[4.7,12.05,-.055,-.085],Digit5:[0,0,0,-.15]}[code];
+ const spot={Digit1:[-4,1,-.95,.005],Digit2:[15.6,8.5,2.94,-.15],Digit3:[4.7,12.05,-.055,-.085],Digit5:welcomeStoneView}[code];
  if(spot&&state.room==='workshop'&&state.step===18&&!state.passage&&!state.waiting){
    const request=++jumpRequest;
    if(extraGrounds&&(code==='Digit2'||code==='Digit3')){
