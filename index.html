@@ -43,7 +43,11 @@ if(location.protocol.startsWith('http')){
 #workshop-book{white-space:nowrap}#leave-wheel{border-color:#f0cd8ea0}#workshop-book .balance{font-size:12px;margin-left:7px;color:#41442a}#game[data-area="free"] .guide{display:none}#game[data-area="free"] .controls{gap:10px}.shop-row .quiet[data-locked]{opacity:1;color:#d2bd91;cursor:default}
 @media(max-width:650px){.header-actions .primary{padding:6px 7px;min-height:34px;font-size:12px}#workshop-book .balance{display:none}header{gap:7px}header .brand{flex-shrink:0}header .brand small{display:none}#game[data-area="free"] #movement{bottom:160px}}
 .fire-air{display:flex;gap:5px;align-items:center;font-size:14px;white-space:nowrap}.fire-air input{width:95px;padding:0;accent-color:#e0a76e}.fire-readout{font-size:14px;color:#f6cf95}.fire-air input,.fire-readout{min-height:27px}#museum-case select{max-width:100%;min-width:135px;background:#2c3d32;color:#eedead;border:1px solid #bd9f70;padding:9px 12px;border-radius:6px;font:inherit}
-#saves{max-height:calc(100svh - 28px);overflow:auto}.save-slot-tag{display:inline-block;margin-left:8px;color:#d4c493;font-size:13px}#save-slots .primary{flex-shrink:0}.controls #extras .primary{box-shadow:0 0 0 1px #e2c99e30}.header-actions .quiet{white-space:nowrap}
+#saves{max-height:calc(100svh - 28px);overflow:auto}.save-slot-tag{display:inline-block;margin-left:8px;color:#d4c493;font-size:13px}#save-slots .primary{flex-shrink:0}
+#save-slots .slot-actions{display:flex;align-items:center;gap:6px}
+#save-slots .delete-slot{color:#ffc0a9;background:transparent;border:1px solid #ce8b7755;padding:7px 10px;font-size:14px}
+#save-slots .delete-slot:hover{background:#732f29;color:white}
+@media(max-width:480px){#save-slots .slot-actions{flex-direction:column;align-items:stretch}}.controls #extras .primary{box-shadow:0 0 0 1px #e2c99e30}.header-actions .quiet{white-space:nowrap}
 
 #preparation{margin-top:10px;font-size:14px;color:#ecd9b0}
 #prepare-all{padding:6px 12px;font-size:14px}
@@ -444,7 +448,8 @@ function rememberWorkshop() {
     const key=slotKey(activeSlot);
     const latest=JSON.parse(localStorage.getItem(key));
     if((latest?.revision??0)!==workshop.revision) {storageWarning='conflict';return;}
-    const revision=workshop.revision+1;
+    // A new slot must not reuse the revision of a deleted game still open in another tab.
+    const revision=workshop.revision===0?Date.now():workshop.revision+1;
     localStorage.setItem(key,JSON.stringify({...workshop,revision}));
     workshop.revision=revision;storageWarning=false;
   } catch {storageWarning='storage';}
@@ -5389,6 +5394,34 @@ id('history').addEventListener('click',()=>{keys.clear();pads.clear();id('notes'
 id('photos').addEventListener('click',()=>id('exhibit-photos').showModal());
 
 let saveRequest=0;
+function deleteSlot(slot,entry){
+  if(!saveSlots.includes(slot)||!entry)return;
+  const status=id('save-status');
+  const key=slotKey(slot);
+  const legacy=slot===1?['kaiyao-workshop-v1',saveKey]:[];
+  try{
+    const raw=localStorage.getItem(key);
+    if((JSON.parse(raw)?.revision??0)!==entry.revision){
+      status.textContent='存档已变动，请刷新页面后再操作。';return;
+    }
+    const current=slot===activeSlot;
+    if(!window.confirm('永久删除存档 '+slot+'？\n已烧制 '+entry.firings+' 件，持有 '+entry.coins+' 窑币。\n此存档的作品、订单、窑币和布展都将清除，无法恢复。'+(current?'\n删除当前存档后将返回首页。':'')))return;
+    if(localStorage.getItem(key)!==raw){
+      status.textContent='确认期间存档已变动，本次未删除。请刷新后重试。';return;
+    }
+    for(const old of legacy)localStorage.removeItem(old);
+    localStorage.removeItem(key);
+    if(current){
+      activeSlot=null;
+      location.reload();
+      return;
+    }
+    openSaves();
+    status.textContent='存档 '+slot+' 已删除，可以重新开始。';
+  }catch{
+    status.textContent='无法完成删除，请检查浏览器的存储权限并刷新核对。';
+  }
+}
 function openSaves() {
   if(window.yardError){location.reload();return;}
   ++saveRequest;
@@ -5411,11 +5444,19 @@ function openSaves() {
     const stage=trip?'前往'+trip.name:entry?.draft?stages[entry.draft.step]?.[0]:'工坊';
     detail.textContent=entry?`烧制 ${entry.firings} 件 · ${entry.coins} 窑币 · ${stage}`:'从第一只茶盏开始';summary.append(detail);
     const open=button(slot===activeSlot?'返回游戏':entry?'继续':'新建',()=>openPreparedSlot(slot,open));open.className='primary';
-    row.append(summary,open);list.append(row);
+    const actions=document.createElement('div');actions.className='slot-actions';
+    actions.append(open);
+    if(entry){
+      const remove=button('删除',()=>deleteSlot(slot,entry));
+      remove.classList.add('delete-slot');
+      remove.setAttribute('aria-label','删除存档 '+slot);
+      actions.append(remove);
+    }
+    row.append(summary,actions);list.append(row);
   }
   id('save-status').textContent=storageWarning==='conflict'?'另一个页面更新了当前存档。本页的更改未覆盖新进度，请刷新后继续。':
     storageWarning?'浏览器无法保存本页最新进度。':'各存档的作品、订单、窑币和布展独立保存在当前浏览器。';
-  id('saves').showModal();
+  if(!id('saves').open)id('saves').showModal();
 }
 function openPreparedSlot(slot,open){
   const ticket=++saveRequest;
@@ -5787,7 +5828,7 @@ else {id('unsupported').hidden=false;id('start').disabled=true;}
    label()
  };
  document.getElementById('saves').addEventListener('click',e=>{
-   if(e.target.closest('#tour,#save-slots button'))play()
+   if(e.target.closest('#tour,#save-slots .primary'))play()
  },true);
  label()
 })();
