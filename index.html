@@ -123,10 +123,7 @@ body.panorama #rest-hint,body.panorama #app[data-view=game] :is(header,#game,.vi
 @media(max-width:999px){#app #game.guided-tour .controls{display:flex;flex-wrap:wrap;width:min(540px,94vw)}#app #game.guided-tour #extras{width:100%;justify-content:flex-start}#app #game.guided-tour #extras button{padding:5px 8px;min-height:36px;font-size:13px}}
 </style><body>
 <style>
-#arrival{position:fixed;top:auto;bottom:6vh;margin:0 auto;width:fit-content;border:1px solid #c6a977;background:#211c16eb;padding:8px 18px;box-shadow:0 8px 40px #23170f42}
-#arrival::backdrop{background:transparent;backdrop-filter:none}
 </style>
-<dialog id="arrival"><form method="dialog"><button>入婺州窑 · 开始拉坯</button></form></dialog>
 <style>
 #app[data-view=intro],#app:not([data-view]){background:radial-gradient(ellipse at 69% 39%,#5f6853 0,#354739 23%,#1b2e28 43%,#101f1d 74%,#111d19)}
 #app[data-view=intro] #scene-world,#app[data-view=intro] #clarity{display:none}
@@ -3925,7 +3922,7 @@ function renderScene(state,time) {
     const atStation=step<8&&!state.stationTrip;
     const bench=benchForStep(step);
     const insideView=step===6&&state.paintSide==='inner'||step===7&&state.glazeSide==='inner';
-    view=state.welcome?look([.14,1.56,-1.24],[.14,1.13,3.94]):step>=9&&step<=11 ? look(kilnPoint(-.48,1.37,-3.08),kilnPoint(-.14,.92,.20)) :
+    view=step>=9&&step<=11 ? look(kilnPoint(-.48,1.37,-3.08),kilnPoint(-.14,.92,.20)) :
       state.walk ? camera([player.x,(state.seated?1.18:1.62)+(state.room==="workshop"?clamp((-player.z-10)*.17,0,.43):0),player.z],player.yaw,player.pitch) :
       [1,2].includes(step)?formingView(state):benchCamera(step,insideView);
     if(state.room==='auction'&&id('auction').open&&state.auction.highest&&state.auction.status!=='sold'){
@@ -4209,7 +4206,7 @@ function nearbyEntrance() {
   return Object.values(gardenEntrances).find(place=>distanceTo(place)<.72);
 }
 function canWalk() {return state.mode==='game'&&(Boolean(activeDestination())||state.step===18||state.step===22);}
-function dialogOpen() {return ['heritage','arrival','notes','auction','shop','cabinet','customer','museum-case','saves'].some(name=>id(name)?.open);}
+function dialogOpen() {return ['heritage','notes','auction','shop','cabinet','customer','museum-case','saves'].some(name=>id(name)?.open);}
 function nearestCase() {return cases.reduce((a,b)=>distanceTo(a)<=distanceTo(b)?a:b);}
 function nextRoutePoint(place) {
   while(route.length&&distanceTo(route[0])<.13) route.shift();
@@ -4237,6 +4234,7 @@ function syncAction() {
   const entrance=state.step===18?nearbyEntrance():null;
   const atExit=state.room==='auction'&&state.step===16&&Math.hypot(state.player.x,state.player.z-.27)<.75;
   act.hidden=Boolean(state.passage)||state.step===18&&!entrance||state.step===16&&activeSlot===null&&!hasFinishedPiece();
+  if(state.step===19&&!workshop.firings&&place&&distanceTo(place)>=.78)act.hidden=true;
   if(state.step===22) act.disabled=distanceTo(nearestCase())>1.55;
   const trip=stations[state.stationTrip];
   act.textContent=state.waiting?'请稍候…':state.stationReturnStep!=null?'放下坯体，继续返工':trip?.action??(entrance?'推开木门':stages[state.step][3]);
@@ -4278,7 +4276,11 @@ function renderUI() {
   id('stage').textContent=trip?'端坯去'+trip.name:title;
   id('guide').textContent=trip?(state.stationReturnStep!=null?'端着同一个坯体回工位，接着调整。':'双手托稳木板，从院子里走到下一工位。'):guide;
   id('hint').textContent=trip?'用 WASD 或方向按钮移动，抵达后按 E 放下。':hint;
-  if(state.step===19){
+  if(state.step===19&&!workshop.firings&&!state.benchDraft){
+    id('stage').textContent='初入婺州窑';
+    id('guide').textContent='拖动画面环顾四周，用 WASD 或方向按钮自由走动。';
+    id('hint').textContent='想制瓷时，沿箭头走到拉坯台，按 E 或点「上台制瓷」。';
+  }else if(state.step===19){
     const name=activeDestination().name;
     id('stage').textContent='走到'+name;
     id('guide').textContent=state.benchDraft?'坯体已经放回工位。走到台前，接着上次的工序做。':'走到拉坯台，取泥做下一件茶盏。';
@@ -4802,7 +4804,7 @@ function updateMovement(dt) {
     crossThreshold(()=>returnToGate(gardenEntrances.auction));
     return;
   }
-  if(following&&distanceTo(waypoint)<.13&&activeDestination()) facePoint(nextRoutePoint(activeDestination()));
+  if(following&&!(state.step===19&&!workshop.firings)&&distanceTo(waypoint)<.13&&activeDestination()) facePoint(nextRoutePoint(activeDestination()));
   if(state.excursion&&distanceTo(state.excursion)<.65){state.excursion=null;route=[];}
   const doorway=places[state.step];
   if(!state.passage&&!route.length&&forward>0&&!right&&doorway?.front&&distanceTo(doorway)<.54) {
@@ -5498,17 +5500,13 @@ function launchSlot(slot) {
     else freeRoom();
   }
   else {
+    // Start at the courtyard overlook. Only interacting at the wheel enters the lesson.
+    state.player={x:-4,z:1,yaw:-.95,pitch:-.005};
+    state.step=19;state.walk=true;
+    guideRoute(false);
     renderUI();
-    // Keep the first wheel lesson locked until the welcome view is dismissed.
-    state.welcome=true;
-    id('game').hidden=true;
-    id('arrival').showModal();
   }
 }
-id('arrival').addEventListener('close',()=>{
-  state.welcome=false;
-  renderUI();id('act').focus();
-});
 const jarViews=new Map();
 window.addEventListener('keydown',e=>{
  if(state.mode!=='intro'||dialogOpen()||!['ArrowLeft','ArrowRight'].includes(e.code))return;
