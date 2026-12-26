@@ -6,6 +6,10 @@
   <meta name="color-scheme" content="dark">
   <title>开窑 · 婺州窑瓷器博物馆</title>
   <link rel="stylesheet" href="./hall.css?v=garden6">
+  <link rel="modulepreload" href="./vendor/three.core.js">
+  <link rel="modulepreload" href="./vendor/three.module.js">
+  <link rel="preload" href="./gallery.json?v=garden6" as="fetch" crossorigin>
+  <link rel="preload" href="./stream17.json" as="fetch" crossorigin>
 </head>
 <body>
   <main id="stage" aria-label="可走动的三维展厅">
@@ -28,7 +32,7 @@
       <strong id="loading">正在打开博物馆</strong>
       <progress id="progress"></progress>
     </div>
-    <footer><span id="counts"></span><span id="controls">WASD 移动 · 拖动查看 · 滚轮放大 · E 互动</span></footer>
+    <footer><span id="stream-note" role="status" hidden></span><span id="counts"></span><span id="controls">WASD 移动 · 拖动查看 · 滚轮放大 · E 互动</span></footer>
     <dialog id="chapter" aria-labelledby="chapter-title">
       <form method="dialog"><button>关上展签</button></form>
       <div class="chapter-tabs" role="group" aria-label="展墙章节"></div>
@@ -40,6 +44,27 @@
       <div id="caseList"></div>
     </dialog>
   </main>
-  <script type="module" src="./hall.js?v=ready16"></script>
+  <script>
+  // Start the entrance downloads while the module graph is being fetched.
+  if(window.parent!==window && new URLSearchParams(location.search).has('in-game')){
+    const bar=document.getElementById('progress'), label=document.getElementById('loading');
+    bar.max=6030662;
+    bar.value=0;
+    label.textContent='正在载入展厅入口…';
+    window.entrancePacks=[0,1].map(async i=>{
+      try{
+        const r=await fetch('./stream17-'+i+'.bin',{priority:'high'});
+        if(!r.ok)throw Error('展厅入口下载失败');
+        const meter=new TransformStream({transform(chunk,controller){
+          bar.value+=chunk.byteLength;
+          label.textContent='正在载入展厅入口 · '+Math.floor(100*bar.value/bar.max)+'%';
+          controller.enqueue(chunk);
+        }});
+        return await new Response(r.body.pipeThrough(meter).pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      }catch{return null}
+    });
+  }
+  </script>
+  <script type="module" src="./hall.js?v=stream17"></script>
 </body>
 </html>

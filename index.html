@@ -1744,7 +1744,10 @@ async function createDepthRenderer() {
       yardPrepared=true;window.readyYard=true;
       let loadingAuction;
       preloadAuction=()=>auctionCells?Promise.resolve():loadingAuction??=(loadStatic('auction').then(c=>auctionCells=c).finally(()=>loadingAuction=null));
-      setTimeout(()=>preloadAuction().catch(()=>{}),1200);
+      setTimeout(()=>{
+        if(location.protocol.startsWith('http')&&!navigator.connection?.saveData&&!museumView.getAttribute('src'))ensureMuseum();
+      },350);
+      setTimeout(()=>preloadAuction().catch(()=>{}),2200);
       id('load-status').textContent='窑坊已就绪';
       id('scene-progress').hidden=true;
       
@@ -5533,15 +5536,13 @@ function spinJar(angle){
 id('tour').onclick=()=>openPreparedSlot(null,id('tour'));
 id('start').addEventListener('click',openSaves);
 const museumView=id('museum-view');
-const hallUrl='./hall/?in-game&wing=ready16';
+const hallUrl='./hall/?in-game&wing=stream17';
 let hallLoaded=false,hallFailed=false,hallTextureWarning=false,hallRetry=false;
 function ensureMuseum(retry=false){
-  if(museumView.contentDocument?.getElementById('status')?.hidden){
-    hallLoaded=true;hallFailed=false;
-    return;
-  }
+  if(hallLoaded&&!hallFailed)return;
   if(museumView.getAttribute('src')&&!hallFailed&&!(retry&&hallRetry))return;
   hallLoaded=false;hallFailed=false;
+  if(museumView.hidden)museumView.classList.add('warming');
   hallRetry=false;museumView.src=hallUrl;
 }
 const prepareButton=id('prepare-all');
@@ -5564,17 +5565,17 @@ prepareButton.onclick=async()=>{
  try{
    status.textContent='正在准备窑坊与庭院…';
    await waitScene(()=>window.readyYard,()=>window.yardError);
+   ensureMuseum(true);
    if(!preloadAuction||!(await Promise.all(sceneImages)).every(Boolean))throw Error('scene images');
    stage='拍卖厅';status.textContent='窑坊就绪 · 正在准备拍卖厅…';
    await preloadAuction();
    stage='博物馆';status.textContent='正在布置博物馆与工艺厅…';
    if(!hallLoaded){
      if(museumView.hidden)museumView.classList.add('warming');
-     ensureMuseum(true);
      await waitScene(()=>hallLoaded,()=>hallFailed);
    }
    prepareButton.textContent=hallTextureWarning?'场景可进入':'全部场景已就绪';
-   status.textContent=hallTextureWarning?'展厅可进入，部分贴图未加载':'可选择存档或游窑';
+   status.textContent=hallTextureWarning?'展厅可进入，部分展品或贴图未加载':'可选择存档或游窑';
  }catch(e){
    console.warn(stage,e);
    if(stage==='博物馆'&&!hallLoaded)hallRetry=true;
@@ -5588,6 +5589,7 @@ window.addEventListener('message',e=>{
    hallLoaded=false;hallFailed=false;
    if(museumView.hidden) museumView.contentWindow.postMessage({type:'museum-collection',collection:{},masters:masterWorks,slot:null},location.origin);
  }
+ if(['gallery-warm','gallery-failed'].includes(e.data?.type))museumView.classList.remove('warming');
  if(e.data?.type==='gallery-warm'){
    hallLoaded=true;hallFailed=false;hallTextureWarning=!!e.data.badTexture;
  }

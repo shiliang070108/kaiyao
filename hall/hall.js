@@ -188,11 +188,21 @@ function glassFrame(section, override) {
   return !override && section.material === 'SM_ZG0014';
 }
 
-let blocks;
-async function loadGeometry(name, meta) {
-  const [pack,start,size]=meta.pack;
-  const src=await blocks[pack];
-  const data=src.slice(start,start+size);
+// Reverse a lossless byte-plane shuffle, preserving all float and index bits.
+function restoreBytes(src,start,size,vertices,indices){
+  const bytes=new Uint8Array(src,start,size), out=new Uint8Array(size);
+  let offset=0;
+  for(const [count,stride] of [[vertices,12],[vertices,12],[vertices,8],[indices,4]]){
+    for(let j=0;j<stride;j++){
+      let i=offset+j*count;
+      for(let k=offset+j,end=offset+count*stride;k<end;k+=stride)out[k]=bytes[i++];
+    }
+    offset+=count*stride;
+  }
+  out.set(bytes.subarray(offset),offset);
+  return out.buffer;
+}
+function loadGeometry(data,meta) {
   if(data.byteLength!==33*meta.vertices+4*meta.indices)throw Error('展品数据不完整');
   const geometry = new THREE.BufferGeometry();
   const { vertices, indices, sections, bounds } = meta;
@@ -571,33 +581,35 @@ async function start() {
   resize();
   window.addEventListener('resize', resize);
   scene.background = new THREE.Color('#251c19');
-  level = await fetch('./gallery.json?v=garden6').then(response => {
-    if (!response.ok) throw new Error('请从开窑本地试玩入口打开');
+  const json=async url=>{
+    const response=await fetch(url);
+    if(!response.ok)throw Error('展厅目录暂未载入');
     return response.json();
-  });
+  };
+  const [manifest,index]=await Promise.all([json('./gallery.json?v=garden6'),json('./stream17.json')]);
+  level=manifest;
   solid.push(...designGallery(scene));
   setupInspectionLights();
-  const entries = Object.entries(level.meshes).filter(([name]) => !legacySignage(name));
-  const geometries = new Map();
-  progress.max = entries.length;
-  progress.value = 0;
-  blocks=Array.from({length:5},async(_,i)=>{
-    const r=await fetch('./gallery-'+i+'.bin?v=garden6');
-    if(!r.ok)throw Error('展柜暂未载入');
-    return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  });
-  await Promise.all(blocks);
-  let cursor = 0;
-  await Promise.all(Array.from({ length: 8 }, async () => {
-    while (cursor < entries.length) {
-      const [name, metadata] = entries[cursor++];
-      geometries.set(name, await loadGeometry(name, metadata));
-      progress.value = geometries.size;
-      loading.textContent = '正在布置展柜 · ' + geometries.size + '/' + entries.length;
+  const entries=Object.entries(level.meshes).filter(([name])=>!legacySignage(name));
+  async function unpack(i){
+    let src=await window.entrancePacks?.[i];
+    if(window.entrancePacks)window.entrancePacks[i]=null;
+    if(!src){
+      const r=await fetch('./stream17-'+i+'.bin');
+      if(!r.ok)throw Error('展柜暂未载入');
+      src=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
     }
-  }));
-  blocks=null;
-  placeGalleryMeshes(geometries);
+    const geometries=new Map();
+    for(const [name,meta] of entries){
+      const [pack,start,size]=index[name];
+      if(pack!==i)continue;
+      geometries.set(name,loadGeometry(restoreBytes(src,start,size,meta.vertices,meta.indices),meta));
+    }
+    return geometries;
+  }
+  const entrance=await Promise.all([unpack(0),unpack(1)]);
+  loading.textContent='正在布置入口展柜…';
+  placeGalleryMeshes(new Map([...entrance[0],...entrance[1]]));
   addExhibition();
   addReturnDoor();
   for (const [index, stop] of tour.entries()) {
@@ -636,7 +648,8 @@ async function start() {
       }
     }
   });
-  while(pending>0)await new Promise(resolve=>setTimeout(resolve,40));
+  const deadline=performance.now()+1200;
+  while(pending>0&&performance.now()<deadline)await new Promise(resolve=>setTimeout(resolve,40));
   resize();
   renderer.render(scene,camera);
   // Signal readiness after the loading overlay is closed.
@@ -651,7 +664,27 @@ async function start() {
   stops.hidden = false;
   el('reticle').hidden = false;
   status.hidden = true;
-  tellWorkshop({type:'gallery-warm',badTexture});
+  const note=el('stream-note');
+  note.hidden=false;
+  note.textContent='正在布置其余展柜…';
+  let count=0;
+  async function fill(i){
+    let group;
+    try{group=await unpack(i)}
+    catch{await new Promise(resolve=>setTimeout(resolve,600));group=await unpack(i)}
+    placeGalleryMeshes(group);
+    previousPose='';
+    note.textContent='其余展柜 · '+(++count)+'/4';
+    await new Promise(resolve=>setTimeout(resolve,16));
+  }
+  const results=await Promise.allSettled([2,3,4,5].map(fill));
+  const incomplete=results.some(r=>r.status==='rejected');
+  note.textContent='正在载入展品贴图…';
+  while(pending>0)await new Promise(resolve=>setTimeout(resolve,40));
+  if(incomplete||badTexture)note.textContent='部分展品或贴图未载入，请刷新重试';
+  else note.hidden=true;
+  if(!inspected)renderer.render(scene,camera);
+  tellWorkshop({type:'gallery-warm',badTexture:badTexture||incomplete});
 }
 
 if (embedded) {
